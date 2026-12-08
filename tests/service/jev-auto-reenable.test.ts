@@ -72,7 +72,7 @@ describe("单密钥自动重新启用（A1～A6）", () => {
     } finally { ctx.close(); }
   });
 
-  it("第9次不等待，第10次开始；到期边界只执行一次，后续周期照常恢复", () => {
+  it("第10次失败触发停用，连续自动恢复两轮后停止并保留停用告警", () => {
     const ctx = createTestDb();
     try {
       const key = add(ctx.db);
@@ -83,16 +83,49 @@ describe("单密钥自动重新启用（A1～A6）", () => {
       expect(reenableDueJevKeys(ctx.db, new Date(at(5).getTime() - 1))).toBe(0);
       expect(reenableDueJevKeys(ctx.db, at(5))).toBe(1);
       expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: true, generation: 2, consecutiveFailures: 0,
-        autoDisabledAt: null, autoReenableAt: null, lastError: null, disabledReason: null });
+        autoReenableCount: 1, autoDisabledAt: null, autoReenableAt: null, lastError: null, disabledReason: null });
       expect(reenableDueJevKeys(ctx.db, at(6))).toBe(0);
       const restored = getJevKey(ctx.db, key.id)!;
       disable(ctx.db, restored, at(6));
       expect(getJevKey(ctx.db, key.id)?.autoReenableAt).toBe(at(11).toISOString());
       expect(reenableDueJevKeys(ctx.db, at(12))).toBe(1);
-      expect(getJevKey(ctx.db, key.id)?.generation).toBe(3);
+      const restoredAgain = getJevKey(ctx.db, key.id)!;
+      expect(restoredAgain).toMatchObject({ enabled: true, generation: 3, autoReenableCount: 2 });
+      disable(ctx.db, restoredAgain, at(13));
+      expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: false, autoReenableCount: 2,
+        autoDisabledAt: at(13).toISOString(), autoReenableAt: null, disabledReason: expect.stringContaining("2 轮自动恢复上限") });
+      updateJevKeySettings(ctx.db, key.id, { autoReenableEnabled: false }, KEY);
+      updateJevKeySettings(ctx.db, key.id, { autoReenableEnabled: true, autoReenableMinutes: 1 }, KEY);
+      expect(getJevKey(ctx.db, key.id)).toMatchObject({ autoReenableCount: 2, autoReenableAt: null });
+      const reopened = new Database(ctx.dbPath);
+      try {
+        expect(reenableDueJevKeys(reopened, at(20))).toBe(0);
+      } finally { reopened.close(); }
       const events = listRecentSystemAlerts(ctx.db);
-      expect(events.filter((event) => event.eventType === "key_auto_disabled")).toHaveLength(2);
+      expect(events.filter((event) => event.eventType === "key_auto_disabled")).toHaveLength(3);
       expect(events.filter((event) => event.eventType === "key_auto_reenabled")).toHaveLength(2);
+      updateJevKeySettings(ctx.db, key.id, { enabled: true }, KEY);
+      expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: true, generation: 4, autoReenableCount: 0 });
+    } finally { ctx.close(); }
+  });
+
+  it("当前密钥的有效成功与替换凭据会开启新的两轮恢复周期", () => {
+    const ctx = createTestDb();
+    try {
+      const key = add(ctx.db, 1);
+      disable(ctx.db, key);
+      expect(reenableDueJevKeys(ctx.db, at(1))).toBe(1);
+      const restored = getJevKey(ctx.db, key.id)!;
+      updateJevKeySettings(ctx.db, key.id, { enabled: true }, KEY);
+      expect(getJevKey(ctx.db, key.id)?.autoReenableCount).toBe(1);
+      const success = request(ctx.db, restored, at(2));
+      completeJevRequest(ctx.db, { id: success.id, status: "succeeded", now: at(2), httpStatus: 200 });
+      expect(getJevKey(ctx.db, key.id)?.autoReenableCount).toBe(0);
+      disable(ctx.db, restored, at(3));
+      expect(reenableDueJevKeys(ctx.db, at(4))).toBe(1);
+      expect(getJevKey(ctx.db, key.id)?.autoReenableCount).toBe(1);
+      updateJevKeySettings(ctx.db, key.id, { apiKey: "sk-replaced" }, KEY);
+      expect(getJevKey(ctx.db, key.id)?.autoReenableCount).toBe(0);
     } finally { ctx.close(); }
   });
 
@@ -180,11 +213,12 @@ describe("单密钥自动重新启用（A1～A6）", () => {
       disable(ctx.db, key);
       ctx.db.exec("CREATE TRIGGER reject_recovery BEFORE INSERT ON system_alerts WHEN NEW.event_type = 'key_auto_reenabled' BEGIN SELECT RAISE(ABORT,'测试回滚'); END");
       expect(() => reenableDueJevKeys(ctx.db, at(1))).toThrow("测试回滚");
-      expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: false, generation: 1, consecutiveFailures: 10 });
+      expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: false, generation: 1, consecutiveFailures: 10, autoReenableCount: 0 });
       ctx.db.exec("DROP TRIGGER reject_recovery");
       reopened = new Database(ctx.dbPath);
       expect(reenableDueJevKeys(reopened, at(2))).toBe(1);
       expect(reenableDueJevKeys(ctx.db, at(2))).toBe(0);
+      expect(getJevKey(ctx.db, key.id)?.autoReenableCount).toBe(1);
       expect(ctx.db.prepare("SELECT COUNT(*) AS n FROM jev_requests").get()).toEqual({ n: 10 });
       const event = listRecentSystemAlerts(ctx.db).find((alert) => alert.eventType === "key_auto_reenabled")!;
       expect(event).toMatchObject({ keyGeneration: 2, consecutiveFailures: 10, errorCategory: null, httpStatus: null });

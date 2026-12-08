@@ -72,7 +72,7 @@ export function formatSystemAlert(alert: AlertContent): SystemNotifyMessage {
       `发生时间：${alert.occurredAt}`,
       `错误类别：${reason}${alert.httpStatus === null ? "" : `（HTTP ${alert.httpStatus}）`}`,
       advice,
-      "如已设置自动重新启用，将在等待期结束后重新参与调度；也可排查后手动恢复或替换密钥。",
+      "符合自动重新启用条件时，密钥将在等待期结束后重新参与调度。请在密钥池查看恢复计划，也可排查后手动恢复或替换密钥。",
     ],
   };
 }

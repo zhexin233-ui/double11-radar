@@ -60,8 +60,9 @@ describe("V12 二级调用账本、脱敏与跨级用量投影", () => {
         db,
         migrations.filter((m) => m.version <= 11),
       );
-      expect(migrate(db).applied).toEqual([12]);
-      expect(migrate(db).applied).toEqual([]);
+      const throughStage2Ledger = migrations.filter((migration) => migration.version <= 12);
+      expect(migrate(db, throughStage2Ledger).applied).toEqual([12]);
+      expect(migrate(db, throughStage2Ledger).applied).toEqual([]);
 
       const indexes = db
         .prepare("PRAGMA index_list(stage2_requests)")

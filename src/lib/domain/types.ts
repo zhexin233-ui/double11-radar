@@ -377,6 +377,8 @@ export interface JevApiKey {
   enabled: boolean;
   autoReenableEnabled: boolean;
   autoReenableMinutes: number;
+  /** 自上次有效请求成功、手动恢复或更换凭据以来的自动恢复次数。 */
+  autoReenableCount: number;
   autoDisabledAt: string | null;
   autoReenableAt: string | null;
   /** 自动/手动禁用原因（中文，展示给管理员）。 */

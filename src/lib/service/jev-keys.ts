@@ -6,6 +6,7 @@ import {
   createJevKey,
   deleteJevKey as deleteJevKeyRow,
   getJevKey,
+  JE_KEY_AUTO_REENABLE_LIMIT,
   listJevKeys,
   updateJevKey,
 } from "@/lib/db/repos/jev-keys";
@@ -253,6 +254,7 @@ export function updateJevKeySettings(
       patch.autoReenableAt = null;
     } else if (input.autoReenableEnabled !== undefined || input.autoReenableMinutes !== undefined) {
       patch.autoReenableAt = (input.autoReenableEnabled ?? existing.autoReenableEnabled) && existing.autoDisabledAt
+        && existing.autoReenableCount < JE_KEY_AUTO_REENABLE_LIMIT
         ? new Date(Date.parse(existing.autoDisabledAt) + (input.autoReenableMinutes ?? existing.autoReenableMinutes) * 60_000).toISOString()
         : null;
     }

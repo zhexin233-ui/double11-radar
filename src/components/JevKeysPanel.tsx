@@ -124,7 +124,7 @@ function AutoReenableControls(props: {
           style={{ maxWidth: 220 }}
         />
         <p className="small muted" style={{ margin: 0 }}>
-          从自动停用时刻计时；修改间隔按原停用时刻重算。重新启用不会验证密钥可用性，仍遵守限流冷却。手动停用、替换或清除密钥会取消当前计划。
+          每把密钥连续最多自动恢复 2 轮，达到上限后需手动恢复。有效请求成功后重新计数。等待从自动停用时刻起算，重新启用后仍遵守限流冷却。
         </p>
       </div>
     </Fieldset>

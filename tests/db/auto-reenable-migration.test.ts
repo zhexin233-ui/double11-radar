@@ -33,6 +33,7 @@ describe("V8 自动恢复增量迁移", () => {
       expect(db.pragma("foreign_key_check")).toEqual([]);
       expect(db.prepare("SELECT * FROM system_alerts ORDER BY id").all()).toEqual(events);
       expect(db.prepare("SELECT * FROM system_alert_deliveries ORDER BY id").all()).toEqual(deliveries);
+      expect(migrate(db).applied).toEqual([9, 10, 11, 12, 13]);
       expect(getJevKey(db, "old")).toMatchObject({ enabled: false, autoReenableEnabled: false,
         autoReenableMinutes: 5, autoDisabledAt: null, autoReenableAt: null });
       db.prepare("UPDATE jev_api_keys SET auto_reenable_enabled = 1 WHERE id = 'old'").run();
@@ -49,6 +50,22 @@ describe("V8 自动恢复增量迁移", () => {
         leaseToken: "original-token", httpStatus: 503, bizCode: "11232", lastError: "固定错误" }, "succeeded", new Date(NOW))).toBe(true);
       expect(claimSystemAlertDelivery(db, new Date(NOW))).toBeTruthy();
       expect(db.pragma("foreign_key_check")).toEqual([]);
+    } finally { db.close(); }
+  });
+
+  it("V12 存量密钥保留待恢复计划，升级后从零计数", () => {
+    const db = new Database(":memory:");
+    try {
+      migrate(db, migrations.filter(migration => migration.version <= 12));
+      db.prepare(`INSERT INTO jev_api_keys (id,label,secret_namespace,generation,enabled,
+        auto_reenable_enabled,auto_disabled_at,auto_reenable_at,consecutive_failures,created_at,updated_at)
+        VALUES ('planned','待恢复','planned.secret',3,0,1,?,?,10,?,?)`).run(NOW, NOW, NOW, NOW);
+      db.prepare("INSERT INTO secrets (namespace,ciphertext,updated_at) VALUES ('planned.secret','旧密文',?)").run(NOW);
+      expect(migrate(db).applied).toEqual([13]);
+      expect(getJevKey(db, "planned")).toMatchObject({ autoReenableCount: 0, autoReenableAt: NOW });
+      expect(reenableDueJevKeys(db, new Date(NOW))).toBe(1);
+      expect(getJevKey(db, "planned")).toMatchObject({ enabled: true, generation: 4, autoReenableCount: 1 });
+      expect(migrate(db).applied).toEqual([]);
     } finally { db.close(); }
   });
 });

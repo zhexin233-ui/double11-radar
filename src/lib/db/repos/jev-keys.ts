@@ -18,6 +18,7 @@ import type { JevApiKey } from "@/lib/domain/types";
 
 /** 连续十次实际请求失败即自动禁用（用户 2026-10-27 调整）。 */
 export const JE_KEY_FAILURE_THRESHOLD = 10;
+export const JE_KEY_AUTO_REENABLE_LIMIT = 2;
 
 export const JE_KEY_AUTO_DISABLE_REASON =
   `连续 ${JE_KEY_FAILURE_THRESHOLD} 次实际请求失败，已自动禁用`;
@@ -32,6 +33,7 @@ interface JevApiKeyRow {
   enabled: number;
   auto_reenable_enabled: number;
   auto_reenable_minutes: number;
+  auto_reenable_count: number;
   auto_disabled_at: string | null;
   auto_reenable_at: string | null;
   disabled_reason: string | null;
@@ -54,6 +56,7 @@ function toJevApiKey(row: JevApiKeyRow): JevApiKey {
     enabled: row.enabled === 1,
     autoReenableEnabled: row.auto_reenable_enabled === 1,
     autoReenableMinutes: row.auto_reenable_minutes,
+    autoReenableCount: row.auto_reenable_count,
     autoDisabledAt: row.auto_disabled_at,
     autoReenableAt: row.auto_reenable_at,
     disabledReason: row.disabled_reason,
@@ -163,7 +166,7 @@ export interface UpdateJevKeyPatch {
   lastError?: string | null;
   lastUsedAt?: string | null;
   cooldownUntil?: string | null;
-  /** 替换/恢复时自增，隔离旧 generation 的迟到结果。 */
+  /** 凭据变更或手动恢复时隔离旧结果，并重置自动恢复次数。 */
   bumpGeneration?: boolean;
 }
 
@@ -183,6 +186,7 @@ export function updateJevKey(
     enabled: (patch.enabled ?? current.enabled) ? 1 : 0,
     autoReenableEnabled: (patch.autoReenableEnabled ?? current.autoReenableEnabled) ? 1 : 0,
     autoReenableMinutes: patch.autoReenableMinutes ?? current.autoReenableMinutes,
+    autoReenableCount: patch.bumpGeneration ? 0 : current.autoReenableCount,
     autoDisabledAt: patch.autoDisabledAt !== undefined ? patch.autoDisabledAt : current.autoDisabledAt,
     autoReenableAt: patch.autoReenableAt !== undefined ? patch.autoReenableAt : current.autoReenableAt,
     disabledReason:
@@ -210,6 +214,7 @@ export function updateJevKey(
        enabled = @enabled,
        auto_reenable_enabled = @autoReenableEnabled,
        auto_reenable_minutes = @autoReenableMinutes,
+       auto_reenable_count = @autoReenableCount,
        auto_disabled_at = @autoDisabledAt,
        auto_reenable_at = @autoReenableAt,
        disabled_reason = @disabledReason,
@@ -236,13 +241,13 @@ export interface KeyHealthUpdate {
 }
 
 /**
- * 记录一次**实际请求成功**：把当前 generation 的连续失败计数清零。
+ * 记录一次**实际请求成功**：清零当前 generation 的连续失败次数与自动恢复次数。
  * 仅当 Key 仍启用且 generation 未变时才生效——迟到的成功既不能重新启用
  * 已禁用/人工停用的 Key，也不能抹掉替换后的新 generation 状态。
  */
 export function recordJevKeySuccess(db: Database.Database, update: KeyHealthUpdate): void {
   db.prepare(
-    `UPDATE jev_api_keys SET consecutive_failures = 0, last_error = NULL,
+    `UPDATE jev_api_keys SET consecutive_failures = 0, auto_reenable_count = 0, last_error = NULL,
        updated_at = @now
      WHERE id = @keyId AND generation = @generation AND enabled = 1`,
   ).run({
@@ -277,6 +282,10 @@ export function recordJevKeyFailure(
   }
   const failures = key.consecutiveFailures + 1;
   const disabled = failures >= JE_KEY_FAILURE_THRESHOLD;
+  const recoveryLimitReached = key.autoReenableCount >= JE_KEY_AUTO_REENABLE_LIMIT;
+  const disabledReason = recoveryLimitReached
+    ? `${JE_KEY_AUTO_DISABLE_REASON}（已达到 ${JE_KEY_AUTO_REENABLE_LIMIT} 轮自动恢复上限，请排查后手动启用）`
+    : JE_KEY_AUTO_DISABLE_REASON;
   db.prepare(
     `UPDATE jev_api_keys SET
        consecutive_failures = @failures,
@@ -293,9 +302,9 @@ export function recordJevKeyFailure(
     failures,
     error: update.error,
     enabled: disabled ? 0 : 1,
-    disabledReason: disabled ? JE_KEY_AUTO_DISABLE_REASON : key.disabledReason,
+    disabledReason: disabled ? disabledReason : key.disabledReason,
     autoDisabledAt: disabled ? update.now.toISOString() : key.autoDisabledAt,
-    autoReenableAt: disabled && key.autoReenableEnabled
+    autoReenableAt: disabled && key.autoReenableEnabled && !recoveryLimitReached
       ? new Date(update.now.getTime() + key.autoReenableMinutes * 60_000).toISOString() : null,
     now: update.now.toISOString(),
   });
@@ -333,15 +342,18 @@ export function reenableDueJevKeys(db: Database.Database, now = new Date()): num
     const due = db.prepare(`SELECT * FROM jev_api_keys
       WHERE enabled = 0 AND auto_reenable_enabled = 1 AND auto_disabled_at IS NOT NULL
         AND auto_reenable_at IS NOT NULL AND auto_reenable_at <= ?
+        AND auto_reenable_count < ?
         AND EXISTS (SELECT 1 FROM secrets WHERE namespace = jev_api_keys.secret_namespace)`)
-      .all(now.toISOString()) as JevApiKeyRow[];
+      .all(now.toISOString(), JE_KEY_AUTO_REENABLE_LIMIT) as JevApiKeyRow[];
     for (const row of due) {
       const changed = db.prepare(`UPDATE jev_api_keys SET enabled = 1, generation = generation + 1,
+        auto_reenable_count = auto_reenable_count + 1,
         consecutive_failures = 0, disabled_reason = NULL, last_error = NULL,
         auto_disabled_at = NULL, auto_reenable_at = NULL, updated_at = @now
         WHERE id = @id AND generation = @generation AND enabled = 0
-          AND auto_reenable_enabled = 1 AND auto_disabled_at IS NOT NULL AND auto_reenable_at <= @now`)
-        .run({ id: row.id, generation: row.generation, now: now.toISOString() }).changes;
+          AND auto_reenable_enabled = 1 AND auto_disabled_at IS NOT NULL AND auto_reenable_at <= @now
+          AND auto_reenable_count < @limit`)
+        .run({ id: row.id, generation: row.generation, now: now.toISOString(), limit: JE_KEY_AUTO_REENABLE_LIMIT }).changes;
       if (!changed) continue;
       const channel = row.channel_id
         ? db.prepare("SELECT name FROM model_channels WHERE id = ?").get(row.channel_id) as { name: string } | undefined

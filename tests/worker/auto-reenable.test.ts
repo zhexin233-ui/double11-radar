@@ -36,6 +36,8 @@ it("启动补处理到期计划；慢判断与通知不阻塞5秒恢复，停止
     await vi.advanceTimersByTimeAsync(1);
     expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: true, generation: 3 });
     failTen(key.id, 3, new Date(Date.now() - 60_000));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getJevKey(ctx.db, key.id)).toMatchObject({ enabled: false, autoReenableCount: 2, autoReenableAt: null });
     stop();
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(10_000);

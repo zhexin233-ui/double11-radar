@@ -796,4 +796,10 @@ export const migrations: Migration[] = [
     name: "stage2_request_ledger",
     sql: V12_STAGE2_REQUEST_LEDGER,
   },
+  {
+    version: 13,
+    name: "key_auto_reenable_count",
+    sql: `ALTER TABLE jev_api_keys ADD COLUMN auto_reenable_count INTEGER NOT NULL DEFAULT 0
+      CHECK(auto_reenable_count >= 0);`,
+  },
 ];
