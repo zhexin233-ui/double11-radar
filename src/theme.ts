@@ -364,16 +364,23 @@ export const theme = createTheme({
   },
 });
 
-/**
- * 双态语义 CSS 变量解析器：
- * 既校准 Mantine 原生核心变量，也向自定义 CSS 提供 `--studio-*` 令牌。
- */
+// 文字与描边使用主题强调色，实心控件继续沿用虚拟色阶。
+const secondaryInkVariants = {
+  "--mantine-color-ink-light-color": "var(--studio-accent)",
+  "--mantine-color-ink-light": "var(--studio-accent-soft)",
+  "--mantine-color-ink-light-hover": "var(--studio-surface-hover)",
+  "--mantine-color-ink-outline": "var(--studio-accent)",
+  "--mantine-color-ink-outline-hover": "var(--studio-accent-soft)",
+};
+
+/** 注入 Mantine 与自定义 CSS 共用的双态令牌。 */
 export const editorialCssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {
     "--studio-radius-sm": "6px",
     "--studio-radius-md": "10px",
   },
   light: {
+    ...secondaryInkVariants,
     "--mantine-color-body": "#F0F4F9",
     "--mantine-color-text": "#253751",
     "--mantine-color-bright": "#14263C",
@@ -416,6 +423,7 @@ export const editorialCssVariablesResolver: CSSVariablesResolver = () => ({
     "--studio-shadow-md": "0 18px 48px rgba(16, 39, 67, 0.15)",
   },
   dark: {
+    ...secondaryInkVariants,
     "--mantine-color-body": "#0F1927",
     "--mantine-color-text": "#D8E5F3",
     "--mantine-color-bright": "#EDF5FF",
