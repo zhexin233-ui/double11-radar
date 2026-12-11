@@ -498,7 +498,7 @@ export function Stage2SettingsPanel() {
   const pricing = data.pricing;
 
   return (
-    <div style={{ display: "grid", gap: "var(--sp-5)" }}>
+    <div className="stack">
       {actionError ? <Feedback kind="error">{actionError}</Feedback> : null}
       {notice ? <Feedback kind="success">{notice}</Feedback> : null}
 
@@ -507,7 +507,7 @@ export function Stage2SettingsPanel() {
           第一级（Jev/Laya）继续作为低成本高速漏斗；开启第二级后，命中候选线报将进入受控工具调用循环，核算折算单价并对照历史/外部比价，输出标准化购买简报。
         </p>
 
-        <form onSubmit={(e) => void handleSaveConfig(e)} className="form-grid">
+        <form onSubmit={(e) => void handleSaveConfig(e)} className="stack">
           <Group gap="xl" wrap="wrap">
             <Switch
               label="启用第二级深度核验"
@@ -869,7 +869,7 @@ export function Stage2SettingsPanel() {
         }
         size="lg"
       >
-        <form onSubmit={(e) => void handleSaveTool(e)} className="form-grid">
+        <form onSubmit={(e) => void handleSaveTool(e)} className="stack">
           {!editingTool ? (
             <Select
               label="插件类型"
