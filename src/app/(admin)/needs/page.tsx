@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button, Modal, Switch, TextInput } from "@mantine/core";
 import { apiSend, errorMessage } from "@/components/api-client";
 import { useApiResource } from "@/components/use-api";
 import { type NeedDto, type NeedGroupDto } from "@/components/api-types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
-import { List, ListItem, Eyebrow } from "@/components/ui/List";
+import { List, ListItem } from "@/components/ui/List";
 import { Feedback } from "@/components/ui/Feedback";
 import { StatusBadge } from "@/components/status-badge";
 
@@ -149,20 +149,6 @@ export default function NeedsPage() {
               const needs = group.needs ?? [];
               const enabledCount = needs.filter((n) => n.enabled).length;
 
-              const eyebrowItems: ReactNode[] = [
-                <StatusBadge
-                  key="status"
-                  status={group.enabled ? "matched" : "baseline"}
-                >
-                  {group.enabled
-                    ? `${enabledCount}/${needs.length} 项已生效`
-                    : "分组已关闭"}
-                </StatusBadge>,
-                <span key="created" className="mono">
-                  创建于 {formatTime(group.createdAt)}
-                </span>,
-              ];
-
               return (
                 <ListItem key={group.id}>
                   <div className="list-body">
@@ -170,7 +156,6 @@ export default function NeedsPage() {
                       style={{ cursor: "pointer", flex: "1 1 auto" }}
                       onClick={() => setActiveGroupId(group.id)}
                     >
-                      <Eyebrow items={eyebrowItems} />
                       <div style={{ marginTop: 2 }}>
                         <TextInput
                           key={`${group.id}:name`}
@@ -199,6 +184,12 @@ export default function NeedsPage() {
                         />
                       </div>
                       <div className="list-meta">
+                        <StatusBadge status={group.enabled ? "matched" : "baseline"}>
+                          {group.enabled
+                            ? `${enabledCount}/${needs.length} 项已生效`
+                            : "分组已关闭"}
+                        </StatusBadge>
+                        <span className="mono">创建于 {formatTime(group.createdAt)}</span>
                         <span>
                           包含 {needs.length} 项需求：
                           {needs.length === 0
@@ -326,21 +317,10 @@ export default function NeedsPage() {
               <div style={{ maxHeight: "55vh", overflowY: "auto" }}>
                 <List>
                   {(activeGroup.needs ?? []).map((need) => {
-                    const eyebrowItems: ReactNode[] = [
-                      <span key="ver" className="mono">
-                        v{need.version}
-                      </span>,
-                      <span key="upd" className="mono">
-                        更新于 {formatTime(need.updatedAt)}
-                      </span>,
-                      !activeGroup.enabled ? "所属分组已关闭" : null,
-                    ].filter(Boolean);
-
                     return (
                       <ListItem key={need.id}>
                         <div className="list-body">
                           <div>
-                            <Eyebrow items={eyebrowItems} />
                             <TextInput
                               key={`${need.id}:${need.version}:name`}
                               defaultValue={need.name}
@@ -379,6 +359,11 @@ export default function NeedsPage() {
                                 }
                               }}
                             />
+                            <div className="list-meta">
+                              <span className="mono">v{need.version}</span>
+                              <span className="mono">更新于 {formatTime(need.updatedAt)}</span>
+                              {!activeGroup.enabled ? <span>所属分组已关闭</span> : null}
+                            </div>
                           </div>
                           <div className="list-trailing">
                             <Switch

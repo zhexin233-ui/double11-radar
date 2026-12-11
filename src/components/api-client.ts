@@ -55,7 +55,7 @@ async function request<T>(
 
   if (!response.ok || !body || body.ok !== true) {
     const error = body && body.ok === false ? body.error : null;
-    if (response.status === 401 && typeof window !== "undefined") {
+    if (response.status === 401 && path !== "/api/auth/login" && typeof window !== "undefined") {
       // 会话过期时回到登录页；用 replace 避免在历史记录里留下受保护页面。
       window.location.replace("/login");
     }

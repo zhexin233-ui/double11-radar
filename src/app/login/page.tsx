@@ -31,43 +31,41 @@ export default function LoginPage() {
 
   return (
     <main className="auth-main">
-      <div className="auth-corner">
-        <ThemeToggle variant="compact" />
-      </div>
-
-      <div className="auth-card stack">
-        <div>
-          <div className="auth-brand">
+      <header className="auth-header">
+        <div className="admin-header-inner">
+          <div className="brand-link">
             <span className="brand-mark" aria-hidden="true">
-              <BrandMarkIcon />
+              <BrandMarkIcon size={20} />
             </span>
-            <span className="brand-text">
-              <span className="brand-title">线报需求匹配</span>
-              <span className="brand-sub">LOCAL MONITOR</span>
-            </span>
+            <span className="brand-title">线报需求匹配</span>
           </div>
-          <h1>管理员登录</h1>
-          <p className="auth-subtitle">使用部署时配置的 ADMIN_PASSWORD 登录。</p>
+          <ThemeToggle />
         </div>
+      </header>
 
-        <form className="stack" onSubmit={submit}>
-          <PasswordInput
-            id="password"
-            label="管理密码"
-            placeholder="请输入部署密码"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.currentTarget.value)}
-            required
-          />
-          {error ? <Feedback kind="error">{error}</Feedback> : null}
-          <Button type="submit" fullWidth loading={busy}>
-            进入控制台
-          </Button>
-        </form>
+      <div className="auth-stage">
+        <div className="auth-card">
+          <div>
+            <h1>管理员登录</h1>
+            <p className="auth-subtitle">使用部署时设置的管理密码登录。</p>
+          </div>
+          <form className="stack" onSubmit={submit}>
+            <PasswordInput
+              id="password"
+              label="管理密码"
+              autoComplete="current-password"
+              visibilityToggleButtonProps={{ "aria-label": "切换密码可见性" }}
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+              required
+            />
+            {error ? <Feedback kind="error">{error}</Feedback> : null}
+            <Button type="submit" fullWidth loading={busy}>
+              登录
+            </Button>
+          </form>
+        </div>
       </div>
-
-      <p className="auth-footer">本地自托管 · 线报语义匹配与推送服务</p>
     </main>
   );
 }

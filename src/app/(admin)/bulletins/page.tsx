@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Button, Select, Switch } from "@mantine/core";
 import { useApiResource } from "@/components/use-api";
@@ -15,7 +15,7 @@ import {
 } from "@/components/api-types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
-import { List, ListItem, Eyebrow } from "@/components/ui/List";
+import { List, ListItem } from "@/components/ui/List";
 import { Pagination } from "@/components/ui/Pagination";
 import { Feedback } from "@/components/ui/Feedback";
 import { StatusBadge } from "@/components/status-badge";
@@ -139,30 +139,12 @@ export default function BulletinsPage() {
           {data && data.items.length > 0 ? (
             <List>
               {data.items.map((item) => {
-                const eyebrowItems: ReactNode[] = [
-                  <StatusBadge key="status" status={item.status}>
-                    {STATUS_LABELS[item.status]}
-                  </StatusBadge>,
-                  <span key="source" className="mono">
-                    {item.bulletin.sourceNs}
-                  </span>,
-                ];
-                if (item.bulletin.category) {
-                  eyebrowItems.push(item.bulletin.category);
-                }
-                eyebrowItems.push(
-                  <span key="time" className="mono">
-                    {formatTime(item.bulletin.publishedAt)}
-                  </span>,
-                );
-
                 const price = item.bulletin.price;
 
                 return (
                   <ListItem key={item.bulletin.id}>
                     <div className="list-body">
                       <div>
-                        <Eyebrow items={eyebrowItems} />
                         <Link
                           className="list-title"
                           href={`/bulletins/${item.bulletin.id}`}
@@ -170,6 +152,12 @@ export default function BulletinsPage() {
                           {item.bulletin.title}
                         </Link>
                         <div className="list-meta">
+                          <StatusBadge status={item.status}>
+                            {STATUS_LABELS[item.status]}
+                          </StatusBadge>
+                          <span>{item.bulletin.sourceNs}</span>
+                          {item.bulletin.category ? <span>{item.bulletin.category}</span> : null}
+                          <span className="mono">{formatTime(item.bulletin.publishedAt)}</span>
                           {price === null ? null : (
                             <span>
                               价格：<span className="mono">{price} 元</span>

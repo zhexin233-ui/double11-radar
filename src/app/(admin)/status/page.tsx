@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { TableScroll } from "@/components/ui/TableScroll";
 import { Feedback } from "@/components/ui/Feedback";
-import { StatusBadge } from "@/components/status-badge";
+import { ActivityIcon } from "@/components/ui/Icons";
 
 function formatTime(value: string | null): string {
   if (!value) return "—";
@@ -77,7 +77,6 @@ export default function StatusPage() {
   const header = (
     <PageHeader
       title="运行状态"
-      lead="查看后台进程、采集与投递的真实健康状况。异常会紧随摘要显示，不会沉到底部。"
       actions={
         <Button
           variant="default"
@@ -93,7 +92,7 @@ export default function StatusPage() {
 
   if (error && !status) {
     return (
-      <div className="page">
+      <div className="page status-page">
         {header}
         <Feedback kind="error">加载状态失败：{error}</Feedback>
       </div>
@@ -102,7 +101,7 @@ export default function StatusPage() {
 
   if (!status) {
     return (
-      <div className="page">
+      <div className="page status-page">
         {header}
         <Feedback kind="loading">正在加载…</Feedback>
       </div>
@@ -112,73 +111,58 @@ export default function StatusPage() {
   const { worker, channels, jobs, counts } = status;
 
   return (
-    <div className="page">
+    <div className="page status-page">
       {header}
-
-      <div className="meta-strip">
-        <div className="meta-item">
-          <span className="meta-item-label">系统状态</span>
-          <div>
-            <StatusBadge status={status.processingHealthy ? "matched" : "failed"}>
-              {status.processingHealthy ? "后台运行正常" : "处理故障"}
-            </StatusBadge>
-          </div>
-        </div>
-        <div className="meta-item">
-          <span className="meta-item-label">上次匹配时间</span>
-          <span className="meta-item-value mono">
-            {formatTime(counts.lastMatchedAt)}
-          </span>
-        </div>
-        <div className="meta-item" style={{ flex: "1 1 280px" }}>
-          <span className="meta-item-label">运行说明</span>
-          {status.processingHealthy ? (
-            <span className="muted small">
-              「没有匹配」表示已正常判断但没有命中需求，与处理故障不同。
-            </span>
-          ) : (
-            <span className="error small" role="alert">
-              后台可能未运行或存在失败任务/频道错误，请勿把当前状态理解为「没有匹配」。
-            </span>
-          )}
-        </div>
-      </div>
 
       {error ? (
         <Feedback kind="error">
-          刷新失败：{error}（下方为上次成功数据）
+          刷新失败：{error}（当前显示上次成功加载的数据）
         </Feedback>
       ) : null}
 
-      <Section title="关键统计">
-        <div className="stats">
-          <div className="stat-cell">
-            <div className="stat-label">明确匹配线报</div>
-            <div className="stat-value">{counts.matchedBulletins}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">待确认线报</div>
-            <div className="stat-value">{counts.uncertainBulletins}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">处理失败线报</div>
-            <div
-              className={
-                counts.failedEvaluations ? "stat-value error" : "stat-value"
-              }
+      <section className="status-overview" aria-labelledby="processing-health">
+        <div className="status-health">
+          <h2 id="processing-health">
+            <span
+              className="status-indicator"
+              data-health={status.processingHealthy ? "normal" : "error"}
             >
-              {counts.failedEvaluations}
-            </div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">通知总数</div>
-            <div className="stat-value">{counts.notificationCount}</div>
-          </div>
+              <ActivityIcon size={22} />
+            </span>
+            {status.processingHealthy ? "后台运行正常" : "后台处理故障"}
+          </h2>
+          {status.processingHealthy ? null : (
+            <p role="alert">请检查后台进程、频道采集和失败任务。</p>
+          )}
+          <dl>
+            <dt>上次匹配</dt>
+            <dd>{formatTime(counts.lastMatchedAt)}</dd>
+          </dl>
         </div>
-      </Section>
+        <dl className="status-metrics">
+          <div>
+            <dt>明确匹配线报</dt>
+            <dd>{counts.matchedBulletins.toLocaleString("zh-CN")}</dd>
+          </div>
+          <div>
+            <dt>待确认线报</dt>
+            <dd>{counts.uncertainBulletins.toLocaleString("zh-CN")}</dd>
+          </div>
+          <div>
+            <dt>处理失败线报</dt>
+            <dd className={counts.failedEvaluations > 0 ? "error" : undefined}>
+              {counts.failedEvaluations.toLocaleString("zh-CN")}
+            </dd>
+          </div>
+          <div>
+            <dt>通知总数</dt>
+            <dd>{counts.notificationCount.toLocaleString("zh-CN")}</dd>
+          </div>
+        </dl>
+      </section>
 
-      <div className="grid-2">
-        <Section title="后台进程" headingLevel={2} alt>
+      <div className="status-details">
+        <Section title="后台进程">
           <dl className="facts">
             <dt>心跳</dt>
             <dd className="mono">{formatTime(worker.lastHeartbeatAt)}</dd>
@@ -204,15 +188,9 @@ export default function StatusPage() {
               {worker.lastErrorAt ? `（${formatTime(worker.lastErrorAt)}）` : ""}
             </dd>
           </dl>
-          <p
-            className="muted small"
-            style={{ marginTop: "var(--sp-4)", marginBottom: 0 }}
-          >
-            worker 为独立进程，关闭本网页不会停止采集与判断。
-          </p>
         </Section>
 
-        <Section title="频道与任务" headingLevel={2} alt>
+        <Section title="频道与任务">
           <dl className="facts">
             <dt>频道总数</dt>
             <dd className="mono">{channels.stats.total}</dd>
@@ -237,11 +215,9 @@ export default function StatusPage() {
           </dl>
         </Section>
 
-        <Section title="投递状态" headingLevel={2} alt>
+        <Section title="投递状态">
           {Object.keys(counts.delivery).length === 0 ? (
-            <p className="muted small" style={{ margin: 0 }}>
-              暂无投递记录。
-            </p>
+            <p className="status-empty">暂无投递记录。</p>
           ) : (
             <dl className="facts">
               {Object.entries(counts.delivery).map(([state, value]) => (
@@ -253,18 +229,11 @@ export default function StatusPage() {
             </dl>
           )}
         </Section>
-
-        <Section title="处理说明" headingLevel={2} alt>
-          <p className="muted small" style={{ margin: 0, lineHeight: 1.7 }}>
-            「明确匹配」「待确认（信息不足或未通过匹配确认）」「处理失败」「没有匹配」互相区分；
-            处理失败是模型或调用异常，不代表没有命中。
-          </p>
-        </Section>
       </div>
 
       <Section
         title="系统密钥通知"
-        description="最多显示最近 10 条密钥自动停用与重新启用事件（诊断快照，不分页）；独立于线报通知统计。"
+        description="最多显示 10 条密钥自动停用或重新启用事件。"
       >
         {status.systemAlerts.length === 0 ? (
           <p className="empty">暂无系统告警。</p>
@@ -316,7 +285,7 @@ export default function StatusPage() {
       {channels.failing.length > 0 ? (
         <Section
           title="频道错误"
-          description={`共 ${channels.stats.failing} 个频道采集报错（诊断快照，不分页）。`}
+          description={`共 ${channels.stats.failing} 个频道采集报错。`}
         >
           <TableScroll label="频道错误列表">
             <table>
@@ -346,7 +315,7 @@ export default function StatusPage() {
       {status.recentFailedJobs.length > 0 ? (
         <Section
           title="最近失败任务"
-          description="最多显示最近 10 条（诊断快照，不分页）。后续同类型任务已恢复成功时，历史失败任务不再阻塞系统健康状态，可按需手动重试。"
+          description="最多显示最近 10 条。后续同类型任务恢复成功后，仍可手动重试历史失败任务。"
           actions={
             jobs.dead > 0 ? (
               <Button
