@@ -1,0 +1,188 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.42fr);
+  grid-template-areas:
+    "primary diagnostics"
+    "history diagnostics";
+  grid-template-rows: auto 1fr;
+  gap: var(--sp-7);
+  align-items: start;
+}
+
+.primary,
+.diagnostics,
+.history,
+.incidents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.primary {
+  grid-area: primary;
+  gap: var(--sp-6);
+}
+
+.history {
+  grid-area: history;
+  gap: var(--sp-6);
+}
+
+.health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-7);
+  padding: var(--sp-6);
+  border-radius: var(--r-panel);
+  background: linear-gradient(125deg, var(--signal), var(--signal-end));
+  color: var(--signal-text);
+}
+
+.health h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: inherit;
+  font-size: clamp(var(--fs-title), 2.2vw, 1.625rem);
+}
+
+.indicator {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--studio-signal-normal);
+}
+
+.health[data-health="error"] .indicator {
+  color: var(--studio-signal-error);
+}
+
+.health p {
+  margin: var(--sp-3) 0 0;
+  color: var(--signal-text);
+}
+
+.health dl {
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.health dt {
+  color: var(--signal-muted);
+  font-size: var(--fs-meta);
+}
+
+.health dd {
+  margin: var(--sp-1) 0 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.incidents {
+  gap: var(--sp-4);
+}
+
+.incidents > :global(.section-head) {
+  margin: 0;
+}
+
+.incidents > a {
+  justify-self: start;
+}
+
+.heartbeat {
+  color: var(--err);
+  margin: 0;
+}
+
+.incidentCounts,
+.metrics {
+  display: grid;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.incidentCounts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid var(--hairline);
+}
+
+.incidentCounts > div {
+  padding-block: var(--sp-3);
+}
+
+.incidentCounts > div + div {
+  padding-inline-start: var(--sp-4);
+  border-inline-start: 1px solid var(--hairline);
+}
+
+.metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.incidentCounts dt,
+.metrics dt {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.incidentCounts dd,
+.metrics dd {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-title);
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.diagnostics {
+  grid-area: diagnostics;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.diagnostics > :global(.section) {
+  min-width: 0;
+  padding-block-start: var(--sp-4);
+}
+
+.diagnostics > :first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.diagnostics :global(.facts) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+}
+
+.diagnostics :global(.empty) {
+  padding: 0;
+}
+
+@media (width < 54em) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "primary" "diagnostics" "history";
+    grid-template-rows: auto;
+    gap: var(--sp-6);
+  }
+}
+
+@media (width < 40em) {
+  .health {
+    padding: var(--sp-5);
+  }
+}

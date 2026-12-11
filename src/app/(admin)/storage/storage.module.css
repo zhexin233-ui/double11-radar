@@ -1,0 +1,162 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-7);
+}
+
+.monitor {
+  display: grid;
+  gap: var(--sp-5);
+  min-width: 0;
+  padding: var(--sp-5);
+  border: 1px solid var(--hairline);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.capacity,
+.counts {
+  margin: var(--sp-3) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.capacity > div,
+.counts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  padding-block: var(--sp-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.capacity dt,
+.counts dt {
+  color: var(--muted);
+}
+
+.capacity dd,
+.counts dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.capacity > .capacityTotal {
+  display: grid;
+  gap: 0;
+  padding: 0 0 var(--sp-3);
+}
+
+.capacityTotal dd {
+  color: var(--ink);
+  font-size: 1.875rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.metricNote,
+.dbPath {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.counts {
+  margin-top: var(--sp-1);
+}
+
+.settings {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--sp-7);
+  min-width: 0;
+}
+
+.policyForm {
+  min-width: 0;
+}
+
+.retention {
+  max-width: 22rem;
+}
+
+.policyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding-block-start: var(--sp-2);
+}
+
+.policyActions p,
+.maintenanceRow p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.maintenance {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.maintenance + .maintenance {
+  margin-block-start: var(--sp-4);
+  padding-block-start: var(--sp-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.maintenanceRow {
+  display: grid;
+  justify-items: start;
+  align-items: start;
+  gap: var(--sp-2) var(--sp-5);
+}
+
+.maintenanceRow p {
+  margin-top: var(--sp-1);
+}
+
+.dialogText {
+  margin: 0;
+}
+
+.dialogActions {
+  justify-content: flex-end;
+}
+
+@container (min-width: 30rem) {
+  .maintenanceRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .workspace {
+    grid-template-columns: minmax(15rem, 0.48fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .monitor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .monitor {
+    padding: var(--sp-4);
+  }
+
+  .counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--sp-4);
+  }
+}

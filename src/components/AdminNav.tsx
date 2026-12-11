@@ -105,12 +105,13 @@ export function AdminNav() {
             className="menu-trigger"
             variant="default"
             size="sm"
+            leftSection={<MenuIcon />}
             aria-label="打开导航菜单"
             aria-expanded={drawerVisible}
             aria-haspopup="dialog"
             onClick={() => setDrawerOpen(true)}
           >
-            <MenuIcon />
+            <span className="menu-trigger-label">菜单</span>
           </Button>
         </div>
       </div>

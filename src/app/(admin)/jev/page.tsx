@@ -45,8 +45,33 @@ import {
   type TestResultDto,
   type UsageStageScopeDto,
 } from "@/components/api-types";
+import styles from "./page.module.css";
 
 const USAGE_PAGE_SIZE = 20;
+
+const SETTINGS_GROUPS = [
+  {
+    label: "配置",
+    items: [
+      { value: "connection", label: "连接与调度" },
+      { value: "strategy", label: "判断模式" },
+      { value: "keys", label: "API 密钥" },
+      { value: "stage2", label: "二级核验与工具" },
+    ],
+  },
+  {
+    label: "验证与统计",
+    items: [
+      { value: "dry-run", label: "需求试判" },
+      { value: "usage", label: "费用与用量" },
+    ],
+  },
+];
+
+const SETTINGS_OPTIONS = SETTINGS_GROUPS.map(({ label, items }) => ({
+  group: label,
+  items,
+}));
 
 function toNumber(value: number | string): number {
   return value === "" ? 0 : Number(value);
@@ -54,7 +79,7 @@ function toNumber(value: number | string): number {
 
 /** 渠道管理组件 */
 function ChannelManager(props: {
-  channels: ModelChannelDto[];
+  channels: ModelChannelDto[] | null;
   onActivated: () => Promise<void>;
   onReload: () => Promise<void>;
   onError: (msg: string) => void;
@@ -142,85 +167,84 @@ function ChannelManager(props: {
   }
 
   return (
-    <div className="stack" style={{ marginTop: "var(--sp-5)" }}>
-      <div className="section-head" style={{ marginBottom: 0 }}>
-        <div>
-          <h3>渠道列表</h3>
-          <p className="muted small" style={{ margin: "4px 0 0" }}>
-            可配置多个模型渠道服务地址，并在需要时一键切换启用渠道。
-          </p>
-        </div>
+    <Section
+      title="渠道列表"
+      actions={
         <Button size="sm" variant="default" onClick={openCreate} disabled={busy}>
           添加渠道
         </Button>
-      </div>
-
-      <TableScroll label="模型渠道列表">
-        <table>
-          <thead>
-            <tr>
-              <th>渠道名称</th>
-              <th>服务地址 (Base URL)</th>
-              <th>模型名称</th>
-              <th>超时</th>
-              <th>状态</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {props.channels.map((ch) => (
-              <tr key={ch.id}>
-                <td>
-                  <strong>{ch.name}</strong>
-                </td>
-                <td>
-                  <code>{ch.baseUrl}</code>
-                </td>
-                <td className="mono">{ch.model}</td>
-                <td className="mono">{ch.timeoutMs}ms</td>
-                <td>
-                  <StatusBadge status={ch.isActive ? "matched" : "baseline"}>
-                    {ch.isActive ? "当前启用" : "未启用"}
-                  </StatusBadge>
-                </td>
-                <td>
-                  <div className="row" style={{ gap: "var(--sp-1)" }}>
-                    {!ch.isActive ? (
-                      <Button
-                        size="xs"
-                        variant="default"
-                        onClick={() => void handleActivate(ch.id)}
-                        disabled={busy}
-                      >
-                        启用
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="xs"
-                      variant="subtle"
-                      onClick={() => openEdit(ch)}
-                      disabled={busy}
-                    >
-                      编辑
-                    </Button>
-                    {!ch.isActive ? (
+      }
+    >
+      {props.channels?.length ? (
+        <TableScroll label="模型渠道列表">
+          <table>
+            <thead>
+              <tr>
+                <th>渠道名称</th>
+                <th>服务地址 (Base URL)</th>
+                <th>模型名称</th>
+                <th>超时</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {props.channels.map((ch) => (
+                <tr key={ch.id}>
+                  <td>
+                    <strong>{ch.name}</strong>
+                  </td>
+                  <td>
+                    <code>{ch.baseUrl}</code>
+                  </td>
+                  <td className="mono">{ch.model}</td>
+                  <td className="mono">{ch.timeoutMs}ms</td>
+                  <td>
+                    <StatusBadge status={ch.isActive ? "matched" : "baseline"}>
+                      {ch.isActive ? "当前启用" : "未启用"}
+                    </StatusBadge>
+                  </td>
+                  <td>
+                    <div className="row" style={{ gap: "var(--sp-1)" }}>
+                      {!ch.isActive ? (
+                        <Button
+                          size="xs"
+                          variant="default"
+                          onClick={() => void handleActivate(ch.id)}
+                          disabled={busy}
+                        >
+                          启用
+                        </Button>
+                      ) : null}
                       <Button
                         size="xs"
                         variant="subtle"
-                        color="red"
-                        onClick={() => setPendingDelete(ch)}
+                        onClick={() => openEdit(ch)}
                         disabled={busy}
                       >
-                        删除
+                        编辑
                       </Button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
+                      {!ch.isActive ? (
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          color="red"
+                          onClick={() => setPendingDelete(ch)}
+                          disabled={busy}
+                        >
+                          删除
+                        </Button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
+      ) : props.channels ? (
+        <p className="empty">暂无已配置的模型渠道。</p>
+      ) : null}
 
       <Modal
         opened={modalOpened}
@@ -305,7 +329,7 @@ function ChannelManager(props: {
           </div>
         </div>
       </Modal>
-    </div>
+    </Section>
   );
 }
 
@@ -500,6 +524,7 @@ function JevUsagePanel(props: {
   usage: JevUsageDto | undefined;
   error: string | null;
   loading: boolean;
+  onRetry: () => Promise<void>;
   page: number;
   onPage: (page: number) => void;
 }) {
@@ -510,7 +535,20 @@ function JevUsagePanel(props: {
     return <Feedback kind="loading">正在加载用量统计…</Feedback>;
   }
   if (props.error && !props.usage) {
-    return <Feedback kind="error">用量统计加载失败：{props.error}</Feedback>;
+    return (
+      <Feedback kind="error">
+        <div className="row">
+          <span>用量统计加载失败：{props.error}</span>
+          <Button
+            variant="default"
+            size="xs"
+            onClick={() => void props.onRetry()}
+          >
+            重试
+          </Button>
+        </div>
+      </Feedback>
+    );
   }
   if (!props.usage) return null;
 
@@ -537,40 +575,34 @@ function JevUsagePanel(props: {
 
   return (
     <div className="stack">
-      <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-3)" }}>
-        <div style={{ minWidth: 220 }}>
-          <Select
-            label="核验级别"
-            data={USAGE_STAGE_OPTIONS.map((o) => ({
-              value: o.value,
-              label: o.label,
-            }))}
-            value={props.stage}
-            onChange={(val) =>
-              props.onStageChange((val as UsageStageScopeDto) || "all")
-            }
-          />
-        </div>
-        <div style={{ minWidth: 240 }}>
-          <Select
-            label="筛选模型"
-            placeholder="全部模型"
-            searchable
-            data={modelSelectOptions}
-            value={props.selectedModel}
-            onChange={(val) => props.onModelChange(val ?? "")}
-          />
-        </div>
+      <div className={styles.usageFilters}>
+        <Select
+          label="核验级别"
+          data={USAGE_STAGE_OPTIONS.map((o) => ({
+            value: o.value,
+            label: o.label,
+          }))}
+          value={props.stage}
+          onChange={(val) =>
+            props.onStageChange((val as UsageStageScopeDto) || "all")
+          }
+        />
+        <Select
+          label="筛选模型"
+          placeholder="全部模型"
+          searchable
+          data={modelSelectOptions}
+          value={props.selectedModel}
+          onChange={(val) => props.onModelChange(val ?? "")}
+        />
         {props.stage === "stage1" ? (
-          <div style={{ minWidth: 240 }}>
-            <Select
-              label="筛选一级渠道"
-              placeholder="全部渠道"
-              data={channelSelectOptions}
-              value={props.selectedChannelId}
-              onChange={(val) => props.onChannelChange(val ?? "")}
-            />
-          </div>
+          <Select
+            label="筛选一级渠道"
+            placeholder="全部渠道"
+            data={channelSelectOptions}
+            value={props.selectedChannelId}
+            onChange={(val) => props.onChannelChange(val ?? "")}
+          />
         ) : null}
       </div>
 
@@ -1011,114 +1043,158 @@ export default function ModelSettingsPage() {
     <div className="page">
       <PageHeader
         title="模型配置"
-        lead="配置 LLM 模型渠道、调度参数、API 密钥与判断策略。调用密钥与费用用量按渠道隔离。"
+        lead="管理模型连接与判断规则，试跑需求并查看两级核验的调用账本。"
       />
 
+      {settings.error ? (
+        <Feedback kind="error">
+          <div className="row">
+            <span>模型配置加载失败：{settings.error}</span>
+            <Button
+              variant="default"
+              size="xs"
+              onClick={() => void settings.reload()}
+            >
+              重试
+            </Button>
+          </div>
+        </Feedback>
+      ) : null}
+      {channelsResource.error ? (
+        <Feedback kind="error">
+          <div className="row">
+            <span>模型渠道加载失败：{channelsResource.error}</span>
+            <Button
+              variant="default"
+              size="xs"
+              onClick={() => void channelsResource.reload()}
+            >
+              重试
+            </Button>
+          </div>
+        </Feedback>
+      ) : null}
       {actionError ? <Feedback kind="error">{actionError}</Feedback> : null}
       {notice ? <Feedback kind={notice.kind}>{notice.text}</Feedback> : null}
 
-      <Tabs value={activeTab} onChange={setActiveTab}>
-        <Tabs.List>
-          <Tabs.Tab value="connection">连接与调度</Tabs.Tab>
-          <Tabs.Tab value="strategy">判断模式</Tabs.Tab>
-          <Tabs.Tab value="keys">API 密钥</Tabs.Tab>
-          <Tabs.Tab value="usage">费用与用量</Tabs.Tab>
-          <Tabs.Tab value="dry-run">需求试判</Tabs.Tab>
-          <Tabs.Tab value="stage2">二级核验与工具</Tabs.Tab>
-        </Tabs.List>
-
-        {/* Tab 1: 连接与调度 */}
-        <Tabs.Panel value="connection" pt="lg">
-          <div className="stack" style={{ gap: "var(--sp-6)" }}>
-            <Section
-              title="当前活动渠道"
-              description="后台处理、连接测试与需求试判严格使用当前启用的渠道配置。"
-              actions={
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => void testCurrentChannel()}
-                  loading={busy}
-                >
-                  测试活动渠道连接
-                </Button>
-              }
+      <Tabs
+        value={activeTab}
+        onChange={setActiveTab}
+        orientation="vertical"
+        unstyled
+        classNames={{
+          root: styles.workspace,
+          panel: styles.panel,
+          tab: styles.tab,
+        }}
+      >
+        <Tabs.List aria-label="模型设置项目" className={styles.navigation}>
+          {SETTINGS_GROUPS.map((group) => (
+            <div
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+              className={styles.group}
             >
-              {activeChannel ? (
-                <div className="meta-strip">
-                  <div className="meta-item">
-                    <span className="meta-item-label">渠道名称</span>
-                    <span className="meta-item-value">{activeChannel.name}</span>
-                  </div>
-                  <div className="meta-item">
-                    <span className="meta-item-label">服务地址</span>
-                    <span className="meta-item-value">
-                      <code>{activeChannel.baseUrl}</code>
-                    </span>
-                  </div>
-                  <div className="meta-item">
-                    <span className="meta-item-label">模型标识</span>
-                    <span className="meta-item-value mono">
-                      {activeChannel.model}
-                    </span>
-                  </div>
-                  <div className="meta-item">
-                    <span className="meta-item-label">超时时间</span>
-                    <span className="meta-item-value mono">
-                      {activeChannel.timeoutMs}ms
-                    </span>
-                  </div>
-                  <div className="meta-item">
-                    <span className="meta-item-label">状态</span>
-                    <div>
-                      <StatusBadge status="matched">当前启用中</StatusBadge>
-                    </div>
+              <span aria-hidden="true" className={styles.groupLabel}>
+                {group.label}
+              </span>
+              {group.items.map((item) => (
+                <Tabs.Tab key={item.value} value={item.value}>
+                  {item.label}
+                </Tabs.Tab>
+              ))}
+            </div>
+          ))}
+        </Tabs.List>
+        <div className={styles.mobileNavigation}>
+          <Select
+            aria-label="模型设置项目"
+            data={SETTINGS_OPTIONS}
+            value={activeTab}
+            onChange={setActiveTab}
+            allowDeselect={false}
+            comboboxProps={{ withinPortal: false }}
+          />
+        </div>
+
+        <Tabs.Panel value="connection" tabIndex={0}>
+          <div className={styles.connection}>
+            <div className={styles.connectionSummary}>
+              <Section
+                className={styles.opening}
+                title="当前活动渠道"
+                description="后台处理、连接测试与需求试判均使用当前启用的渠道。"
+              >
+                <div className="stack">
+                  {activeChannel ? (
+                    <dl className="facts">
+                      <dt>渠道名称</dt>
+                      <dd>{activeChannel.name}</dd>
+                      <dt>服务地址</dt>
+                      <dd>
+                        <code>{activeChannel.baseUrl}</code>
+                      </dd>
+                      <dt>模型标识</dt>
+                      <dd className="mono">{activeChannel.model}</dd>
+                      <dt>超时时间</dt>
+                      <dd className="mono">{activeChannel.timeoutMs}ms</dd>
+                    </dl>
+                  ) : channelsResource.data ? (
+                    <Feedback kind="error">
+                      未找到启用的模型渠道，请在「渠道列表」中启用。
+                    </Feedback>
+                  ) : null}
+                  <div className="row">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => void testCurrentChannel()}
+                      loading={busy}
+                    >
+                      测试活动渠道连接
+                    </Button>
                   </div>
                 </div>
-              ) : (
-                <Feedback kind="error">
-                  未找到任何启用的模型渠道，请在下方选择启用。
-                </Feedback>
-              )}
-
-              <ChannelManager
-                channels={channels}
-                onActivated={async () => {
-                  reportResult("已切换启用渠道。");
-                  await reloadAll();
-                }}
-                onReload={channelsResource.reload}
-                onError={setActionError}
-              />
-            </Section>
-
-            {data ? (
-              <Section
-                title="全局调度参数"
-                description="设置模型调用的全局并发与批次任务上限。"
-                alt
-              >
-                <ConnectionScheduleForm
-                  key={data.version}
-                  view={data}
-                  onSaved={() => {
-                    reportResult("调度配置已保存。");
-                    void reloadAll();
-                  }}
-                  onError={setActionError}
-                />
               </Section>
-            ) : null}
+
+              {data ? (
+                <Section
+                  className={styles.schedule}
+                  title="全局调度参数"
+                  description="设置模型调用的全局并发与批次任务上限。"
+                >
+                  <ConnectionScheduleForm
+                    key={data.version}
+                    view={data}
+                    onSaved={() => {
+                      reportResult("调度配置已保存。");
+                      void reloadAll();
+                    }}
+                    onError={setActionError}
+                  />
+                </Section>
+              ) : null}
+            </div>
+
+            <ChannelManager
+              channels={channelsResource.data}
+              onActivated={async () => {
+                reportResult("已切换启用渠道。");
+                await reloadAll();
+              }}
+              onReload={channelsResource.reload}
+              onError={setActionError}
+            />
           </div>
         </Tabs.Panel>
 
-        {/* Tab 2: 判断模式 */}
-        <Tabs.Panel value="strategy" pt="lg">
+        <Tabs.Panel value="strategy" tabIndex={0}>
           {data ? (
             <Section
+              className={styles.opening}
               title="判断模式与前置规则"
               description="选择后台对新线报的自动分析与正则预筛策略。"
-              alt
             >
               <StrategyForm
                 key={data.version}
@@ -1133,24 +1209,14 @@ export default function ModelSettingsPage() {
           ) : null}
         </Tabs.Panel>
 
-        {/* Tab 3: API 密钥 */}
-        <Tabs.Panel value="keys" pt="lg">
+        <Tabs.Panel value="keys" tabIndex={0}>
           <Section
+            className={styles.opening}
             title="API 密钥池"
             description="按渠道隔离管理各上游服务商的 API 密钥。调度时仅从当前启用渠道所属的 Key 池中选取。"
-            alt
-            actions={
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setKeysOpened(true)}
-              >
-                管理当前渠道密钥
-              </Button>
-            }
           >
             <div className="stack">
-              <div style={{ maxWidth: 320 }}>
+              <div className={styles.keyControls}>
                 <Select
                   label="所属渠道"
                   placeholder="选择渠道"
@@ -1161,11 +1227,18 @@ export default function ModelSettingsPage() {
                   value={channelKeySelection}
                   onChange={(val) => setSelectedChannelIdForKeys(val ?? "")}
                 />
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setKeysOpened(true)}
+                >
+                  管理当前渠道密钥
+                </Button>
               </div>
 
               {filteredKeys.length === 0 ? (
                 <p className="muted small" style={{ margin: 0 }}>
-                  该渠道下暂未配置 API 密钥。点击右上角「管理当前渠道密钥」添加。
+                  该渠道下暂未配置 API 密钥。可通过「管理当前渠道密钥」添加。
                 </p>
               ) : (
                 <p className="muted small mono" style={{ margin: 0 }}>
@@ -1188,9 +1261,9 @@ export default function ModelSettingsPage() {
           </Section>
         </Tabs.Panel>
 
-        {/* Tab 4: 费用与用量 */}
-        <Tabs.Panel value="usage" pt="lg">
+        <Tabs.Panel value="usage" tabIndex={0}>
           <Section
+            className={styles.opening}
             title="费用与用量统计"
             description="统一查看一级（Jev / Laya）与二级深度核验的实际调用账本。金额按公布费率、手动单价或 OpenRouter 目录参考价估算。"
           >
@@ -1205,18 +1278,18 @@ export default function ModelSettingsPage() {
               usage={usage.data ?? undefined}
               error={usage.error}
               loading={usage.loading}
+              onRetry={usage.reload}
               page={usagePage}
               onPage={setUsagePage}
             />
           </Section>
         </Tabs.Panel>
 
-        {/* Tab 5: 需求试判 */}
-        <Tabs.Panel value="dry-run" pt="lg">
+        <Tabs.Panel value="dry-run" tabIndex={0}>
           <DryRunPanel />
         </Tabs.Panel>
 
-        <Tabs.Panel value="stage2" pt="lg">
+        <Tabs.Panel value="stage2" tabIndex={0}>
           <Stage2SettingsPanel />
         </Tabs.Panel>
       </Tabs>

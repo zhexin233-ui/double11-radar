@@ -1,0 +1,139 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: clamp(var(--sp-5), 3vw, var(--sp-8));
+  align-items: start;
+  min-width: 0;
+}
+
+.navigation {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + var(--sp-4));
+  display: grid;
+  gap: var(--sp-3);
+  max-block-size: calc(100dvh - var(--header-height) - var(--sp-7));
+  padding: var(--sp-3);
+  overflow-y: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.group + .group {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--sp-3);
+}
+
+.groupLabel {
+  padding-inline: var(--sp-3);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.tab {
+  display: block;
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: var(--surface-hover);
+}
+
+.tab[data-active] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.workspace .mobileNavigation {
+  display: none;
+}
+
+.panel {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.panel .opening {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.connection,
+.connectionSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.connectionSummary > * {
+  min-width: 0;
+}
+
+.keyControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
+.keyControls > :first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 20rem;
+}
+
+.usageFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--sp-3);
+}
+
+.usageFilters > * {
+  min-width: 0;
+}
+
+@container (min-width: 700px) {
+  .connectionSummary:has(.schedule) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+
+  .panel .schedule {
+    border-top: 0;
+    border-inline-start: 1px solid var(--hairline);
+    padding: 0 0 0 var(--sp-6);
+  }
+}
+
+@media (max-width: 850px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+
+  .workspace .navigation {
+    display: none;
+  }
+
+  .workspace .mobileNavigation {
+    display: block;
+  }
+}

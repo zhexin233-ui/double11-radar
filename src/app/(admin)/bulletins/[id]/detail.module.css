@@ -1,0 +1,144 @@
+.page {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.heading :global(.page-header) h1 {
+  max-width: var(--reading-max);
+}
+
+.headingLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  padding-bottom: var(--sp-3);
+  font-size: var(--fs-meta);
+}
+
+.headingLinks :global(.back-link) {
+  margin-bottom: 0;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 30%);
+  align-items: start;
+  gap: var(--sp-7);
+}
+
+.assessment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-7);
+}
+
+.assessment .conclusion {
+  border-inline-start: 3px solid var(--hairline-strong);
+}
+
+.conclusionText,
+.explanationLabel {
+  margin: 0;
+}
+
+.explanationLabel {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.evidenceResult {
+  min-width: 108px;
+}
+
+.tableNote,
+.deliveryNote {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.tableNote {
+  margin: var(--sp-3) 0 0;
+}
+
+.deliveryNote {
+  margin: 0 0 var(--sp-3);
+}
+
+.actionFeedback {
+  margin-bottom: var(--sp-4);
+}
+
+.analysis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+.analysisSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.requirementChecks {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.toolArguments {
+  max-width: 220px;
+}
+
+.toolPreview {
+  max-width: 280px;
+}
+
+.provenance {
+  min-width: 0;
+  padding: var(--sp-5);
+  background: var(--surface-alt);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+}
+
+.provenance .source {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sourceText,
+.provenance .trace {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+}
+
+.sourceText {
+  border-top: 1px solid var(--hairline);
+}
+
+.sourceText h3 {
+  margin: 0 0 var(--sp-3);
+}
+
+.sourceText pre {
+  background: var(--surface);
+}
+
+.source,
+.deliveries {
+  scroll-margin-top: calc(var(--header-height) + var(--sp-4));
+}
+
+@container (width < 830px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace,
+  .assessment {
+    gap: var(--sp-6);
+  }
+}

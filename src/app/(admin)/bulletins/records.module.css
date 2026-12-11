@@ -1,0 +1,148 @@
+.page {
+  container-type: inline-size;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-7);
+}
+
+.filters {
+  min-width: 0;
+  padding: var(--sp-4);
+  background: var(--surface-alt);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+}
+
+.filterHeading {
+  margin: 0 0 var(--sp-2);
+}
+
+.filterOptions {
+  display: grid;
+  gap: 2px;
+}
+
+.filterOption {
+  min-width: 0;
+  border-radius: var(--r-control);
+}
+
+.filterOption[data-checked] {
+  background: var(--accent-soft);
+}
+
+.filterBody {
+  align-items: center;
+  padding-inline-start: var(--sp-2);
+}
+
+.filterLabelWrapper {
+  flex: 1;
+}
+
+.filterLabel {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding-inline: var(--sp-2) 0;
+  cursor: pointer;
+}
+
+.refreshControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.workspace .results {
+  min-width: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.results :global(.mantine-Alert-root) + :global(.list) {
+  margin-top: var(--sp-3);
+}
+
+.total {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.record {
+  overflow-wrap: anywhere;
+}
+
+.recordHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: var(--sp-3);
+}
+
+.recordHead .recordTitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: fit-content;
+  max-width: 100%;
+  font-size: var(--fs-title);
+}
+
+.recordTitle svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.recordMeta > span {
+  min-width: 0;
+}
+
+.results :global(.pagination-bar) nav {
+  max-width: 100%;
+}
+
+@media (min-height: 620px) {
+  @container (width >= 690px) {
+    .filters {
+      position: sticky;
+      top: calc(var(--header-height) + var(--sp-4));
+    }
+  }
+}
+
+@container (width < 690px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-5);
+  }
+
+  .filterOptions {
+    grid-template-columns: repeat(auto-fit, minmax(min(90px, 100%), 1fr));
+    gap: var(--sp-1);
+  }
+
+  .filterBody {
+    padding-inline-start: var(--sp-1);
+  }
+
+  .filterLabel {
+    min-height: 34px;
+    padding-inline-start: var(--sp-1);
+    font-size: var(--fs-meta);
+  }
+
+  .recordHead .recordTitle {
+    font-size: var(--fs-body);
+  }
+}

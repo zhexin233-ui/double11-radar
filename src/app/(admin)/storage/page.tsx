@@ -7,12 +7,12 @@ import { apiSend, errorMessage } from "@/components/api-client";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { Feedback } from "@/components/ui/Feedback";
-import { StatusBadge } from "@/components/status-badge";
 import type {
   StorageDataDto,
   CleanupResultDto,
   VacuumResultDto,
 } from "@/components/api-types";
+import styles from "./storage.module.css";
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "暂无记录";
@@ -54,6 +54,7 @@ export default function StorageSettingsPage() {
   const [cleanupResult, setCleanupResult] = useState<CleanupResultDto | null>(
     null,
   );
+  const [cleanupError, setCleanupError] = useState<string | null>(null);
 
   // 整理空间 (VACUUM) 状态
   const [vacuuming, setVacuuming] = useState(false);
@@ -61,8 +62,7 @@ export default function StorageSettingsPage() {
     null,
   );
 
-  // 维护操作错误（取代原生 alert）
-  const [maintError, setMaintError] = useState<string | null>(null);
+  const [vacuumError, setVacuumError] = useState<string | null>(null);
 
   // 保存设置
   async function handleSaveSettings() {
@@ -94,7 +94,8 @@ export default function StorageSettingsPage() {
   // 手动执行清理
   async function handleExecuteCleanup() {
     setCleaning(true);
-    setMaintError(null);
+    setCleanupError(null);
+    setCleanupResult(null);
     try {
       const parsedDays =
         typeof retentionDays === "number"
@@ -112,8 +113,7 @@ export default function StorageSettingsPage() {
       setCleanupModalOpen(false);
       await reload();
     } catch (caught) {
-      setMaintError(`清理失败：${errorMessage(caught)}`);
-      setCleanupModalOpen(false);
+      setCleanupError(`清理失败：${errorMessage(caught)}`);
     } finally {
       setCleaning(false);
     }
@@ -122,7 +122,8 @@ export default function StorageSettingsPage() {
   // 手动执行 VACUUM
   async function handleExecuteVacuum() {
     setVacuuming(true);
-    setMaintError(null);
+    setVacuumError(null);
+    setVacuumResult(null);
     try {
       const res = await apiSend<VacuumResultDto>(
         "/api/settings/storage/vacuum",
@@ -132,7 +133,7 @@ export default function StorageSettingsPage() {
       setVacuumResult(res);
       await reload();
     } catch (caught) {
-      setMaintError(`整理数据库空间失败：${errorMessage(caught)}`);
+      setVacuumError(`整理数据库空间失败：${errorMessage(caught)}`);
     } finally {
       setVacuuming(false);
     }
@@ -141,13 +142,13 @@ export default function StorageSettingsPage() {
   const header = (
     <PageHeader
       title="存储设置"
-      lead="管理历史线报生命周期与数据库文件存储，避免海量无用线报无限膨胀耗尽磁盘。"
+      lead="查看数据库占用，设置历史线报的保留期限。"
       actions={
         <Button
           variant="default"
           size="sm"
           onClick={() => void reload()}
-          loading={loading && Boolean(data)}
+          loading={loading}
         >
           刷新
         </Button>
@@ -185,189 +186,179 @@ export default function StorageSettingsPage() {
         </Feedback>
       ) : null}
 
-      {cleanupResult ? (
-        <Feedback kind="success">
-          清理完成：成功清理 <strong>{cleanupResult.cleanedBulletins}</strong>{" "}
-          条超期历史线报，级联删除 {cleanupResult.cleanedEvaluations} 条评估、
-          {cleanupResult.cleanedDeliveries} 条投递，耗时{" "}
-          {cleanupResult.durationMs}ms。
-        </Feedback>
-      ) : null}
-
-      {vacuumResult ? (
-        <Feedback kind="success">
-          数据库碎片整理完成：已执行 VACUUM，当前释放磁盘空间{" "}
-          <strong>{vacuumResult.savedFormatted}</strong>。
-        </Feedback>
-      ) : null}
-
-      {maintError ? <Feedback kind="error">{maintError}</Feedback> : null}
-
-      {/* 空间概览 */}
-      <Section title="存储空间占用">
-        <div className="stats">
-          <div className="stat-cell">
-            <div className="stat-label">总存储占用空间</div>
-            <div className="stat-value mono">{stats.totalSizeFormatted}</div>
-            <div className="stat-hint">包含主库、WAL 与 SHM 临时缓存文件</div>
+      <div className={styles.workspace}>
+        <section
+          className={styles.monitor}
+          aria-labelledby="storage-monitor-title"
+        >
+          <div>
+            <h2 id="storage-monitor-title">存储空间占用</h2>
+            <dl className={styles.capacity}>
+              <div className={styles.capacityTotal}>
+                <dt>总占用</dt>
+                <dd>{stats.totalSizeFormatted}</dd>
+              </div>
+              <div>
+                <dt>SQLite 主库</dt>
+                <dd>{stats.dbSizeFormatted}</dd>
+              </div>
+              <div>
+                <dt>WAL 临时日志</dt>
+                <dd>{stats.walSizeFormatted}</dd>
+              </div>
+            </dl>
+            <p className={styles.metricNote}>总占用包括主库、WAL 与 SHM。</p>
+            <p className={styles.dbPath}>主库路径 {stats.dbPath}</p>
           </div>
-          <div className="stat-cell">
-            <div className="stat-label">SQLite 主库文件</div>
-            <div className="stat-value mono">{stats.dbSizeFormatted}</div>
-            <div className="stat-hint mono">{stats.dbPath}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">WAL 临时日志占用</div>
-            <div className="stat-value mono">{stats.walSizeFormatted}</div>
-            <div className="stat-hint">
-              事务日志，Checkpoint 后自动合并回主库
-            </div>
-          </div>
-        </div>
-      </Section>
 
-      {/* 数据规模与表统计 */}
-      <Section title="数据规模统计">
-        <div className="stats">
-          <div className="stat-cell">
-            <div className="stat-label">历史线报总数</div>
-            <div className="stat-value">{stats.tableCounts.bulletins}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">超期可清理线报</div>
-            <div
-              className={
-                stats.expiredBulletinsCount > 0
-                  ? "stat-value warning"
-                  : "stat-value"
-              }
-            >
-              {stats.expiredBulletinsCount}
-            </div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">模型评估记录</div>
-            <div className="stat-value">{stats.tableCounts.evaluations}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">消息投递记录</div>
-            <div className="stat-value">{stats.tableCounts.deliveries}</div>
-          </div>
-          <div className="stat-cell">
-            <div className="stat-label">模型请求账本</div>
-            <div className="stat-value">{stats.tableCounts.jevRequests}</div>
-          </div>
-        </div>
-      </Section>
-
-      <div className="grid-2">
-        {/* 存储清理策略配置 */}
-        <Section title="自动清理策略" alt>
-          <div className="stack">
-            {saveSuccessMsg ? (
-              <Feedback kind="success">{saveSuccessMsg}</Feedback>
-            ) : null}
-            {saveErrorMsg ? (
-              <Feedback kind="error">{saveErrorMsg}</Feedback>
-            ) : null}
-
-            <NumberInput
-              label="历史线报保留天数"
-              description="线报入库超过该天数后将自动清理。设置为 0 则永不自动清理。"
-              value={retentionDays}
-              onChange={(val) => setRetentionDaysInput(val)}
-              min={0}
-              max={3650}
-              style={{ maxWidth: 320 }}
-            />
-
-            <Switch
-              label="开启后台周期性自动清理"
-              description="后台 Worker 每小时会自动扫描一次，根据保留天数分批清理超期历史线报及其附属评估记录。"
-              checked={autoCleanupEnabled}
-              onChange={(e) => setAutoCleanupInput(e.currentTarget.checked)}
-            />
-
-            <Switch
-              label="仅清理未命中的线报（保留命中的历史线报）"
-              description="开启后，已经明确命中需求或已生成通知投递的历史线报将永远保留，仅清理未命中需求的普通线报。"
-              checked={cleanOnlyUnmatched}
-              onChange={(e) =>
-                setCleanOnlyUnmatchedInput(e.currentTarget.checked)
-              }
-            />
-
-            <div className="stack-sm" style={{ paddingTop: "var(--sp-2)" }}>
-              <div className="row">
-                <Button
-                  onClick={() => void handleSaveSettings()}
-                  loading={saving}
+          <div className={styles.records}>
+            <h3>数据规模</h3>
+            <dl className={styles.counts}>
+              <div>
+                <dt>历史线报</dt>
+                <dd>{stats.tableCounts.bulletins}</dd>
+              </div>
+              <div>
+                <dt>超期可清理</dt>
+                <dd
+                  className={stats.expiredBulletinsCount > 0 ? "warning" : undefined}
                 >
+                  {stats.expiredBulletinsCount}
+                </dd>
+              </div>
+              <div>
+                <dt>模型评估</dt>
+                <dd>{stats.tableCounts.evaluations}</dd>
+              </div>
+              <div>
+                <dt>消息投递</dt>
+                <dd>{stats.tableCounts.deliveries}</dd>
+              </div>
+              <div>
+                <dt>模型请求</dt>
+                <dd>{stats.tableCounts.jevRequests}</dd>
+              </div>
+            </dl>
+            <p className={styles.metricNote}>可清理数量按已保存的策略统计。</p>
+          </div>
+        </section>
+
+        <div className={styles.settings}>
+          <Section title="自动清理策略">
+            <form
+              className={`stack form-narrow ${styles.policyForm}`}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!saving) void handleSaveSettings();
+              }}
+            >
+              <NumberInput
+                label="历史线报保留天数"
+                description="线报入库超过该天数后可清理。设置为 0 则跳过清理。"
+                value={retentionDays}
+                onChange={setRetentionDaysInput}
+                min={0}
+                max={3650}
+                className={styles.retention}
+              />
+
+              <Switch
+                label="开启后台周期性自动清理"
+                description="后台 Worker 每小时扫描一次，分批清理超期线报及其附属记录。"
+                checked={autoCleanupEnabled}
+                onChange={(e) => setAutoCleanupInput(e.currentTarget.checked)}
+              />
+
+              <Switch
+                label="仅清理未命中的线报"
+                description="保留已明确命中需求或已生成通知投递的线报。"
+                checked={cleanOnlyUnmatched}
+                onChange={(e) =>
+                  setCleanOnlyUnmatchedInput(e.currentTarget.checked)
+                }
+              />
+
+              <div className={styles.policyActions}>
+                <Button type="submit" loading={saving}>
                   保存策略设置
                 </Button>
+                <p>
+                  上次清理 {formatDateTime(settings.lastCleanupAt)}
+                  {settings.lastCleanedCount !== null &&
+                  settings.lastCleanedCount !== undefined
+                    ? `（清理了 ${settings.lastCleanedCount} 条）`
+                    : ""}
+                </p>
               </div>
-              <p className="muted small mono" style={{ margin: 0 }}>
-                上次自动/手动清理：{formatDateTime(settings.lastCleanupAt)}
-                {settings.lastCleanedCount !== null &&
-                settings.lastCleanedCount !== undefined
-                  ? `（清理了 ${settings.lastCleanedCount} 条）`
-                  : ""}
-              </p>
-            </div>
-          </div>
-        </Section>
+              {saveSuccessMsg ? (
+                <Feedback kind="success">{saveSuccessMsg}</Feedback>
+              ) : null}
+              {saveErrorMsg ? (
+                <Feedback kind="error">{saveErrorMsg}</Feedback>
+              ) : null}
+            </form>
+          </Section>
 
-        {/* 手动空间维护 */}
-        <Section title="空间手动维护" alt>
-          <div className="stack">
-            <div className="stack-sm">
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <h3>立即清理超期数据</h3>
-                <StatusBadge
-                  status={
-                    stats.expiredBulletinsCount > 0 ? "pending" : "baseline"
-                  }
-                >
-                  {stats.expiredBulletinsCount} 条可释放
-                </StatusBadge>
-              </div>
-              <p className="muted small" style={{ margin: 0 }}>
-                根据当前设置的保留天数（{retentionDays} 天），立即清理符合条件的历史线报及其评估、投递流水。
-              </p>
-              <div className="row" style={{ marginTop: "var(--sp-2)" }}>
+          <Section title="手动维护">
+            <div className={styles.maintenance}>
+              <div className={styles.maintenanceRow}>
+                <div>
+                  <h3>立即清理超期数据</h3>
+                  <p>
+                    按表单中的保留天数（{retentionDays} 天）和匹配条件，删除超期线报及相关记录。
+                  </p>
+                </div>
                 <Button
                   variant="default"
                   size="sm"
-                  onClick={() => setCleanupModalOpen(true)}
+                  onClick={() => {
+                    setCleanupError(null);
+                    setCleanupModalOpen(true);
+                  }}
                   disabled={
-                    stats.expiredBulletinsCount === 0 &&
-                    Number(retentionDays) > 0
+                    cleaning ||
+                    (stats.expiredBulletinsCount === 0 &&
+                      Number(retentionDays) > 0)
                   }
                 >
-                  立即执行超期清理…
+                  确认清理范围…
                 </Button>
               </div>
+              {cleanupResult ? (
+                <Feedback kind="success">
+                  已清理 <strong>{cleanupResult.cleanedBulletins}</strong> 条超期线报，
+                  同时删除 {cleanupResult.cleanedEvaluations} 条评估和{" "}
+                  {cleanupResult.cleanedDeliveries} 条投递，耗时{" "}
+                  {cleanupResult.durationMs} 毫秒。
+                </Feedback>
+              ) : null}
             </div>
 
-            <div className="divider-block stack-sm">
-              <h3>整理数据库碎片（VACUUM）</h3>
-              <p className="muted small" style={{ margin: 0 }}>
-                大量清理线报后，SQLite 可能会在库内留下未分配的空间页。执行 VACUUM
-                将重新组织数据库文件，把未使用的空间真正交还给操作系统磁盘。
-              </p>
-              <div className="row" style={{ marginTop: "var(--sp-2)" }}>
+            <div className={styles.maintenance}>
+              <div className={styles.maintenanceRow}>
+                <div>
+                  <h3>整理数据库碎片（VACUUM）</h3>
+                  <p>重整 SQLite 文件，回收已经闲置的磁盘空间。</p>
+                </div>
                 <Button
                   variant="default"
                   size="sm"
                   onClick={() => void handleExecuteVacuum()}
                   loading={vacuuming}
                 >
-                  执行 VACUUM 释放磁盘空间
+                  整理磁盘空间
                 </Button>
               </div>
+              {vacuumResult ? (
+                <Feedback kind="success">
+                  VACUUM 已完成，释放{" "}
+                  <strong>{vacuumResult.savedFormatted}</strong> 磁盘空间。
+                </Feedback>
+              ) : null}
+              {vacuumError ? <Feedback kind="error">{vacuumError}</Feedback> : null}
             </div>
-          </div>
-        </Section>
+          </Section>
+        </div>
       </div>
 
       {/* 确认清理 Modal */}
@@ -376,22 +367,32 @@ export default function StorageSettingsPage() {
         onClose={() => setCleanupModalOpen(false)}
         title="确认清理历史线报"
         centered
+        closeOnClickOutside={!cleaning}
+        closeOnEscape={!cleaning}
+        closeButtonProps={{ disabled: cleaning }}
       >
         <div className="stack">
-          <p style={{ margin: 0 }}>
-            即将清理入库时间早于 <strong>{retentionDays} 天前</strong>{" "}
-            的历史线报。
-            {cleanOnlyUnmatched
-              ? "（当前已配置：仅清理未命中需求的线报，命中的线报将得到保留）"
-              : "（当前已配置：将清理所有超期的历史线报，包含已命中的记录）"}
-          </p>
-          <p className="muted small" style={{ margin: 0 }}>
-            注意：清理操作为物理删除，同时会级联清理该批线报的评估判定结果、处理流水和投递明细。
-          </p>
-          <div className="row" style={{ justifyContent: "flex-end" }}>
+          {Number(retentionDays) === 0 ? (
+            <p className={styles.dialogText}>保留天数为 0，这次将跳过清理。</p>
+          ) : (
+            <>
+              <p className={styles.dialogText}>
+                即将清理入库时间早于 <strong>{retentionDays} 天前</strong>的历史线报。
+                {cleanOnlyUnmatched
+                  ? "已命中需求或已生成通知投递的线报将保留。"
+                  : "所有超期线报都在清理范围内，包括已命中的记录。"}
+              </p>
+              <p className={styles.dialogText}>
+                线报及其评估结果、处理流水和投递明细会被永久删除。
+              </p>
+            </>
+          )}
+          {cleanupError ? <Feedback kind="error">{cleanupError}</Feedback> : null}
+          <div className={`row ${styles.dialogActions}`}>
             <Button
               variant="default"
               size="sm"
+              data-autofocus
               disabled={cleaning}
               onClick={() => setCleanupModalOpen(false)}
             >

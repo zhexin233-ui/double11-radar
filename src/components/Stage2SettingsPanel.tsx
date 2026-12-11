@@ -487,7 +487,16 @@ export function Stage2SettingsPanel() {
   }
 
   if (error && !data) {
-    return <Feedback kind="error">加载二级核验配置失败：{error}</Feedback>;
+    return (
+      <Feedback kind="error">
+        <div className="row">
+          <span>加载二级核验配置失败：{error}</span>
+          <Button variant="default" size="xs" onClick={() => void reload()}>
+            重试
+          </Button>
+        </div>
+      </Feedback>
+    );
   }
 
   if (!data) {
@@ -508,7 +517,7 @@ export function Stage2SettingsPanel() {
         </p>
 
         <form onSubmit={(e) => void handleSaveConfig(e)} className="stack">
-          <Group gap="xl" wrap="wrap">
+          <div className="grid-2">
             <Switch
               label="启用第二级深度核验"
               checked={enabled}
@@ -533,7 +542,7 @@ export function Stage2SettingsPanel() {
                 setFallbackToStage1Notify(e.currentTarget.checked)
               }
             />
-          </Group>
+          </div>
 
           <TextInput
             label="二级 LLM 服务地址（Base URL）"

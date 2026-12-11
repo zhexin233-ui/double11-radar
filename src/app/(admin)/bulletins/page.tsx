@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Select, Switch } from "@mantine/core";
+import { Button, Radio, Switch } from "@mantine/core";
 import { useApiResource } from "@/components/use-api";
 import {
   BULLETIN_AUTO_REFRESH_MS,
@@ -21,6 +21,7 @@ import { Feedback } from "@/components/ui/Feedback";
 import { StatusBadge } from "@/components/status-badge";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { clampPage } from "@/components/pagination-model";
+import styles from "./records.module.css";
 
 function formatTime(value: string | null): string {
   if (!value) return "—";
@@ -32,17 +33,6 @@ interface BulletinsResponse {
   items: BulletinDetailDto[];
   total: number;
 }
-
-/** 把下拉的字符串收窄成筛选枚举，避免对 API 响应做断言。 */
-function isFilterStatus(value: string): value is BulletinFilterStatusDto {
-  return BULLETIN_FILTER_OPTIONS.some((option) => option.value === value);
-}
-
-/** Mantine `Select` 用非空字符串更省心，「全部」映射成哨兵值 `all`。 */
-const FILTER_DATA = BULLETIN_FILTER_OPTIONS.map((option) => ({
-  value: option.value || "all",
-  label: option.label,
-}));
 
 export default function BulletinsPage() {
   const [status, setStatus] = useState<"" | BulletinFilterStatusDto>("");
@@ -70,59 +60,81 @@ export default function BulletinsPage() {
   const safePage =
     total === null ? page : clampPage(page, total, BULLETIN_PAGE_SIZE);
 
+  function changeStatus(value: string) {
+    const option = BULLETIN_FILTER_OPTIONS.find(
+      (item) => (item.value || "all") === value,
+    );
+    if (!option) return;
+    setStatus(option.value);
+    setPage(0);
+  }
+
   return (
-    <div className="page">
+    <div className={`page ${styles.page}`}>
       <PageHeader
         title="线报记录"
-        lead="只显示已过基线的线报，按状态区分「明确匹配」「待确认（信息不足或未通过匹配确认）」「处理失败」与「没有匹配」；「处理失败」是模型或调用异常，不代表没有命中。新判断同时确认需求相关与该商品促销，历史判断保留原策略口径。"
-        actions={
-          <Button
-            variant="default"
-            size="sm"
-            loading={loading && Boolean(data)}
-            onClick={() => void reload()}
-          >
-            刷新
-          </Button>
-        }
+        lead="查看建立基线后收到的线报及处理结果。"
       />
 
-      <Section>
-        <div className="stack">
-          <div className="toolbar-bar">
-            <div className="toolbar-start">
-              <Select
-                id="status-filter"
-                label="状态筛选"
-                size="sm"
-                data={FILTER_DATA}
-                value={status || "all"}
-                style={{ minWidth: 210 }}
-                onChange={(next) => {
-                  if (next === null) return;
-                  if (next === "all") {
-                    setStatus("");
-                    setPage(0);
-                    return;
-                  }
-                  if (isFilterStatus(next)) {
-                    setStatus(next);
-                    setPage(0);
-                  }
-                }}
-                allowDeselect={false}
-              />
+      <div className={styles.workspace}>
+        <aside className={styles.filters} aria-labelledby="bulletin-filter-heading">
+          <Radio.Group
+            label={
+              <h2 id="bulletin-filter-heading" className={styles.filterHeading}>
+                状态筛选
+              </h2>
+            }
+            name="bulletin-status"
+            value={status || "all"}
+            onChange={changeStatus}
+            size="sm"
+          >
+            <div className={styles.filterOptions}>
+              {BULLETIN_FILTER_OPTIONS.map((option) => (
+                <Radio
+                  key={option.value}
+                  value={option.value || "all"}
+                  label={option.label}
+                  className={styles.filterOption}
+                  classNames={{
+                    body: styles.filterBody,
+                    labelWrapper: styles.filterLabelWrapper,
+                    label: styles.filterLabel,
+                  }}
+                />
+              ))}
             </div>
-            <div className="toolbar-end">
-              <Switch
-                size="sm"
-                checked={autoRefresh}
-                onChange={(event) => setAutoRefresh(event.currentTarget.checked)}
-                label="自动刷新（5 秒）"
-              />
-            </div>
+          </Radio.Group>
+          <div className={styles.refreshControls}>
+            <Switch
+              size="sm"
+              checked={autoRefresh}
+              onChange={(event) => setAutoRefresh(event.currentTarget.checked)}
+              label="自动刷新（5 秒）"
+            />
+            <Button
+              variant="default"
+              size="sm"
+              loading={loading && Boolean(data)}
+              onClick={() => void reload()}
+            >
+              刷新
+            </Button>
           </div>
+        </aside>
 
+        <Section
+          title={status ? STATUS_LABELS[status] : "全部记录"}
+          className={styles.results}
+          description={
+            status === "uncertain"
+              ? "信息不足或未通过匹配确认。"
+              : status === "failed"
+                ? "模型或调用异常，需查看线报详情确认原因。"
+                : undefined
+          }
+          actions={data ? <span className={styles.total}>共 {data.total} 条</span> : undefined}
+        >
           {error ? <Feedback kind="error">加载失败：{error}</Feedback> : null}
           {loading && !data ? (
             <Feedback kind="loading">正在加载…</Feedback>
@@ -142,51 +154,31 @@ export default function BulletinsPage() {
                 const price = item.bulletin.price;
 
                 return (
-                  <ListItem key={item.bulletin.id}>
-                    <div className="list-body">
-                      <div>
-                        <Link
-                          className="list-title"
-                          href={`/bulletins/${item.bulletin.id}`}
-                        >
-                          {item.bulletin.title}
-                        </Link>
-                        <div className="list-meta">
-                          <StatusBadge status={item.status}>
-                            {STATUS_LABELS[item.status]}
-                          </StatusBadge>
-                          <span>{item.bulletin.sourceNs}</span>
-                          {item.bulletin.category ? <span>{item.bulletin.category}</span> : null}
-                          <span className="mono">{formatTime(item.bulletin.publishedAt)}</span>
-                          {price === null ? null : (
-                            <span>
-                              价格：<span className="mono">{price} 元</span>
-                            </span>
-                          )}
-                          <span>
-                            命中需求：
-                            {item.matchedNeeds.length
-                              ? item.matchedNeeds.join("、")
-                              : "—"}
-                          </span>
-                          {item.processing?.screeningSource ? (
-                            <span>
-                              {
-                                PROCESSING_SOURCE_LABELS[
-                                  item.processing.screeningSource
-                                ]
-                              }
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <span
-                        className="list-trailing list-arrow"
-                        aria-hidden="true"
+                  <ListItem key={item.bulletin.id} className={styles.record}>
+                    <div className={styles.recordHead}>
+                      <Link
+                        className={`list-title ${styles.recordTitle}`}
+                        href={`/bulletins/${item.bulletin.id}`}
                       >
-                        <span>详情</span>
+                        <span>{item.bulletin.title}</span>
                         <ArrowRightIcon />
+                      </Link>
+                      <StatusBadge status={item.status}>
+                        {STATUS_LABELS[item.status]}
+                      </StatusBadge>
+                    </div>
+                    <div className={`list-meta ${styles.recordMeta}`}>
+                      <span>{item.bulletin.sourceNs}</span>
+                      {item.bulletin.category ? <span>{item.bulletin.category}</span> : null}
+                      <span>{formatTime(item.bulletin.publishedAt)}</span>
+                      {price === null ? null : <span>来源标价 {price} 元</span>}
+                      <span>
+                        命中需求：
+                        {item.matchedNeeds.length ? item.matchedNeeds.join("、") : "—"}
                       </span>
+                      {item.processing?.screeningSource ? (
+                        <span>{PROCESSING_SOURCE_LABELS[item.processing.screeningSource]}</span>
+                      ) : null}
                     </div>
                   </ListItem>
                 );
@@ -203,8 +195,8 @@ export default function BulletinsPage() {
               unit="条"
             />
           ) : null}
-        </div>
-      </Section>
+        </Section>
+      </div>
     </div>
   );
 }

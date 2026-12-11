@@ -1,0 +1,203 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(245px, 0.7fr) minmax(0, 2fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.groups,
+.editor {
+  min-width: 0;
+}
+
+.groups {
+  position: sticky;
+  top: calc(var(--header-height) + var(--sp-4));
+  padding-inline-end: var(--sp-6);
+}
+
+.editor {
+  min-height: 27rem;
+  padding-inline-start: var(--sp-7);
+  border-inline-start: 1px solid var(--hairline);
+}
+
+.groupListHeader,
+.editorMeta,
+.groupActions,
+.deleteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.groupListHeader {
+  justify-content: space-between;
+  margin-bottom: var(--sp-3);
+}
+
+.groupListHeader h2,
+.editorHeader h2 {
+  margin: 0;
+}
+
+.groupForm:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3) var(--sp-5);
+}
+
+.groupForm > :first-child {
+  width: 100%;
+}
+
+.groups .groupList {
+  max-height: clamp(12rem, 55dvh, 36rem);
+  overflow-y: auto;
+}
+
+.groupList .groupRow {
+  padding: 0;
+}
+
+.groupOption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 58px;
+  padding: var(--sp-3) var(--sp-4);
+  border-inline-start: 3px solid transparent;
+  color: var(--ink);
+}
+
+.groupOption[aria-current="true"] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.groupOption:focus-visible {
+  outline-offset: -3px;
+}
+
+.groupName,
+.groupSummary {
+  display: block;
+}
+
+.groupName {
+  font-weight: 650;
+}
+
+.groupSummary,
+.editorMeta,
+.groupArrow {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.groupSummary {
+  margin-top: var(--sp-1);
+}
+
+.editorHeader {
+  margin-bottom: var(--sp-4);
+}
+
+.editorHeader h2 {
+  font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+}
+
+.editorMeta {
+  margin-top: var(--sp-2);
+}
+
+.groupTools,
+.needForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-3);
+}
+
+.groupTools {
+  padding: var(--sp-4);
+  background: var(--surface-alt);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-control);
+}
+
+.needForm {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+
+.editor .editorSection {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
+}
+
+.editor .mobileBack {
+  display: none;
+}
+
+.deleteMessage {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.deleteActions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 68rem) {
+  .needForm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .needForm > button {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 52rem) {
+  .workspace {
+    display: block;
+  }
+
+  .groups,
+  .editor {
+    position: static;
+    min-height: 0;
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .groups .groupList {
+    max-height: none;
+  }
+
+  .workspace[data-editor-open="true"] .groups,
+  .workspace[data-editor-open="false"] .editor {
+    display: none;
+  }
+
+  .editor .mobileBack {
+    display: inline-flex;
+    margin-bottom: var(--sp-3);
+    margin-inline-start: calc(-1 * var(--sp-2));
+  }
+}
+
+@media (max-width: 34rem) {
+  .groupTools,
+  .needForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .groupActions {
+    justify-content: space-between;
+  }
+}

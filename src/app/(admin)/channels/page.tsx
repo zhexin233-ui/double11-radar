@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Checkbox, Radio } from "@mantine/core";
+import { Button, Checkbox, Radio, TextInput } from "@mantine/core";
 import { apiSend, errorMessage } from "@/components/api-client";
 import { useApiResource } from "@/components/use-api";
 import {
@@ -17,6 +17,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Feedback } from "@/components/ui/Feedback";
 import { StatusBadge } from "@/components/status-badge";
 import { clampPage } from "@/components/pagination-model";
+import styles from "./channels.module.css";
 
 interface ChannelsResponse {
   channels: ChannelDto[];
@@ -37,8 +38,9 @@ function selectionKey(selection: ChannelSelectionDto): string {
 
 export default function ChannelsPage() {
   const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState("");
   const path = `/api/channels?limit=${CHANNELS_PAGE_SIZE}&offset=${page * CHANNELS_PAGE_SIZE}`;
-  const { data, error, reload } = useApiResource<ChannelsResponse>(path, {
+  const { data, error, loading, reload } = useApiResource<ChannelsResponse>(path, {
     refreshMs: 30000,
   });
 
@@ -90,180 +92,208 @@ export default function ChannelsPage() {
     );
   }
 
-  if (error && !data) {
-    return (
-      <div className="page">
-        <PageHeader title="采集频道" />
-        <Feedback kind="error">加载失败：{error}</Feedback>
-      </div>
-    );
-  }
+  const query = filter.trim().toLocaleLowerCase();
+  const visibleChannels = data?.channels.filter(
+    (channel) => channel.name.toLocaleLowerCase().includes(query),
+  ) ?? [];
 
   return (
     <div className="page">
-      <PageHeader
-        title="采集频道"
-        lead="默认采集全部开放频道。首次成功获取某个频道的快照时只建立基线，不调用模型、不通知；之后新出现的线报才会进入判断。分类流与值得买独立流分别适配，重复来源按来源编号空间去重。"
-        actions={
-          <Button
-            variant="default"
-            size="sm"
-            loading={busy}
-            onClick={() =>
-              void run(
-                () => apiSend("/api/channels/refresh", "POST", {}),
-                "已从官方能力清单刷新频道列表。",
-              )
-            }
-          >
-            刷新官方频道清单
-          </Button>
-        }
-      />
+      <PageHeader title="采集频道" />
 
-      {actionError ? <Feedback kind="error">{actionError}</Feedback> : null}
-      {notice ? <Feedback kind="success">{notice}</Feedback> : null}
-      {error && data ? (
+      {error ? (
         <Feedback kind="error">
-          刷新失败：{error}（下方为上次成功数据）
+          {data ? `刷新失败：${error}（当前显示上次读取的频道）` : `加载失败：${error}`}
+          <Button variant="subtle" size="xs" loading={loading} onClick={() => void reload()}>
+            重试
+          </Button>
         </Feedback>
       ) : null}
 
-      {!data ? (
-        <Feedback kind="loading">正在加载…</Feedback>
-      ) : (
-        <Section
-          title="采集选择"
-          description={
-            <>
-              共 {data.stats.total} 个频道，已启用 {data.stats.selected} 个，已建立基线{" "}
-              {data.stats.initialized} 个
-              {data.stats.failing > 0
-                ? `，${data.stats.failing} 个频道存在错误`
-                : ""}
-              。
-            </>
-          }
-        >
-          <div className="stack">
-            <div className="toolbar-bar">
-              <Radio.Group
-                value={mode}
-                onChange={(next) => setMode(next as "all" | "custom")}
-                aria-label="采集选择模式"
-              >
-                <div className="stack-sm">
-                  <Radio
-                    value="all"
-                    label="全部开放频道（跟随能力清单，新增频道自动纳入）"
-                  />
-                  <Radio
-                    value="custom"
-                    label={`自定义选择（已选 ${customIds.length} 个，含其它页）`}
-                  />
-                </div>
-              </Radio.Group>
-              <Button
-                loading={busy}
-                onClick={() =>
-                  void run(
-                    () =>
-                      apiSend("/api/channels/selection", "PUT", {
-                        mode,
-                        customIds,
-                      }),
-                    "采集选择已保存，worker 会在下一轮按新选择调度。",
-                  )
-                }
-              >
-                保存选择
-              </Button>
-            </div>
-
-            {data.stats.total === 0 ? (
-              <p className="empty">
-                尚无频道清单。点击「刷新官方频道清单」从官方 meta 获取；worker 也会自动同步。
-              </p>
-            ) : data.channels.length === 0 ? (
-              <p className="empty">本页没有频道。</p>
+      <div className={styles.workspace}>
+        <div className={styles.settings}>
+          <Section title="采集模式" className={styles.mode}>
+            {appliedKey !== null ? (
+              <div className="stack">
+                <Radio.Group
+                  value={mode}
+                  onChange={(next) => setMode(next === "custom" ? "custom" : "all")}
+                  aria-label="采集选择模式"
+                >
+                  <div className="stack-sm">
+                    <Radio
+                      value="all"
+                      label="全部开放频道"
+                      description="新增开放频道自动纳入采集。"
+                      disabled={busy}
+                    />
+                    <Radio
+                      value="custom"
+                      label="自定义选择"
+                      description={`已选 ${customIds.length} 个，含其他页。`}
+                      disabled={busy}
+                    />
+                  </div>
+                </Radio.Group>
+                <Button
+                  loading={busy}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        apiSend("/api/channels/selection", "PUT", {
+                          mode,
+                          customIds,
+                        }),
+                      "采集选择已保存，worker 会在下一轮按新选择调度。",
+                    )
+                  }
+                >
+                  保存选择
+                </Button>
+              </div>
+            ) : error ? (
+              <p className="empty">重新读取频道清单后可修改采集模式。</p>
             ) : (
-              <TableScroll label="采集频道清单" minTableWidth={860}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: 64 }}>采集</th>
-                      <th>频道</th>
-                      <th>类型</th>
-                      <th>基线</th>
-                      <th>最后成功</th>
-                      <th>状态</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.channels.map((channel) => {
-                      const selected =
-                        mode === "all"
-                          ? channel.selected && channel.available
-                          : customIds.includes(channel.id);
-                      return (
-                        <tr key={channel.id}>
-                          <td>
-                            <Checkbox
-                              aria-label={`采集 ${channel.name}`}
-                              checked={selected && channel.available}
-                              disabled={!channel.available || busy}
-                              onChange={() => toggle(channel.id)}
-                            />
-                          </td>
-                          <td>
-                            <strong>{channel.name}</strong>
-                          </td>
-                          <td className="small muted">
-                            {channel.origin === "zdm"
-                              ? "值得买独立流"
-                              : "分类流"}
-                          </td>
-                          <td>
-                            <StatusBadge
-                              status={
-                                channel.initialized ? "matched" : "pending"
-                              }
-                            >
-                              {channel.initialized ? "已建立" : "未初始化"}
-                            </StatusBadge>
-                          </td>
-                          <td className="small mono">
-                            {formatTime(channel.lastSuccessAt)}
-                          </td>
-                          <td className="small">
-                            {!channel.available ? (
-                              <span className="muted">已从能力清单撤下</span>
-                            ) : channel.lastError ? (
-                              <span className="error">{channel.lastError}</span>
-                            ) : (
-                              <span className="muted">正常</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
+              <Feedback kind="loading">正在读取采集模式…</Feedback>
             )}
+          </Section>
 
-            {data.stats.total > 0 ? (
-              <Pagination
-                page={safePage}
-                total={data.stats.total}
-                pageSize={CHANNELS_PAGE_SIZE}
-                onPage={setPage}
-                unit="个频道"
-              />
+          <Section
+            title="频道清单维护"
+            description="刷新可同步官方开放频道。频道首次采集时建立基线，之后新出现的线报才进入判断。"
+            className={styles.maintenance}
+          >
+            <Button
+              variant="default"
+              loading={busy}
+              onClick={() =>
+                void run(
+                  () => apiSend("/api/channels/refresh", "POST", {}),
+                  "已从官方能力清单刷新频道列表。",
+                )
+              }
+            >
+              刷新官方频道清单
+            </Button>
+          </Section>
+
+          {actionError ? <Feedback kind="error">{actionError}</Feedback> : null}
+          {notice ? <Feedback kind="success">{notice}</Feedback> : null}
+        </div>
+
+        <Section
+          title="频道清单"
+          className={styles.catalog}
+          description={data ? (
+            <>
+              共 {data.stats.total} 个频道，已保存启用 {data.stats.selected} 个，
+              已建立基线 {data.stats.initialized} 个
+              {data.stats.failing > 0 ? `，${data.stats.failing} 个存在错误` : ""}。
+            </>
+          ) : undefined}
+        >
+          <div className={styles.filterBar}>
+            <TextInput
+              type="search"
+              label="筛选本页频道"
+              placeholder="输入频道名称"
+              value={filter}
+              onChange={(event) => setFilter(event.currentTarget.value)}
+            />
+            {query && data && data.channels.length ? (
+              <span className={styles.filterSummary} role="status">
+                显示 {visibleChannels.length} / {data.channels.length} 个
+              </span>
             ) : null}
           </div>
+
+          {!data ? (
+            loading ? <Feedback kind="loading">正在读取频道清单…</Feedback> : null
+          ) : data.stats.total === 0 ? (
+            <p className="empty">
+              尚无频道清单。可手动刷新官方清单，worker 也会自动同步。
+            </p>
+          ) : data.channels.length === 0 ? (
+            <p className="empty">本页没有频道。</p>
+          ) : visibleChannels.length === 0 ? (
+            <p className="empty">本页没有名称匹配的频道。</p>
+          ) : (
+            <TableScroll label="采集频道清单" minTableWidth={700} className={styles.channelTable}>
+              <table>
+                <thead>
+                  <tr>
+                    <th className={styles.selectionColumn}>采集</th>
+                    <th>频道</th>
+                    <th>类型</th>
+                    <th>基线</th>
+                    <th>最后成功</th>
+                    <th>状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleChannels.map((channel) => {
+                    const selected =
+                      mode === "all"
+                        ? channel.selected && channel.available
+                        : customIds.includes(channel.id);
+                    return (
+                      <tr key={channel.id}>
+                        <td>
+                          <Checkbox
+                            aria-label={`采集 ${channel.name}`}
+                            checked={selected && channel.available}
+                            disabled={!channel.available || busy}
+                            onChange={() => toggle(channel.id)}
+                          />
+                        </td>
+                        <td>
+                          <strong>{channel.name}</strong>
+                        </td>
+                        <td className="small muted">
+                          {channel.origin === "zdm"
+                            ? "值得买独立流"
+                            : "分类流"}
+                        </td>
+                        <td>
+                          <StatusBadge
+                            status={
+                              channel.initialized ? "matched" : "pending"
+                            }
+                          >
+                            {channel.initialized ? "已建立" : "未初始化"}
+                          </StatusBadge>
+                        </td>
+                        <td className="small mono">
+                          {formatTime(channel.lastSuccessAt)}
+                        </td>
+                        <td className="small">
+                          {!channel.available ? (
+                            <span className="muted">已从能力清单撤下</span>
+                          ) : channel.lastError ? (
+                            <span className="error">{channel.lastError}</span>
+                          ) : (
+                            <span className="muted">正常</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
+
+          {data && data.stats.total > 0 ? (
+            <Pagination
+              page={safePage}
+              total={data.stats.total}
+              pageSize={CHANNELS_PAGE_SIZE}
+              onPage={setPage}
+              unit="个频道"
+            />
+          ) : null}
         </Section>
-      )}
+      </div>
     </div>
   );
 }

@@ -17,10 +17,39 @@ import type {
   TestResultDto,
 } from "@/components/api-types";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Section } from "@/components/ui/Section";
 import { Feedback } from "@/components/ui/Feedback";
+import { StatusBadge } from "@/components/status-badge";
+import styles from "./push.module.css";
 
 type SecretAction = "keep" | "replace" | "clear";
+type Channel = "bark" | "feishu";
+
+function secretStateLabel(state: SecretStateDto) {
+  if (state.unreadable) return "无法解密";
+  return state.configured ? "已配置" : "未配置";
+}
+
+function ChannelStatus(props: {
+  channel: Channel;
+  label: string;
+  enabled: boolean;
+  credentials: string[];
+}) {
+  return (
+    <a className={styles.channelLink} href={`#push-${props.channel}`}>
+      <span className={styles.channelNameRow}>
+        <strong>{props.label}</strong>
+        <StatusBadge status={props.enabled ? "succeeded" : "baseline"}>
+          {props.enabled ? "已启用" : "已停用"}
+        </StatusBadge>
+      </span>
+      <span className={styles.channelCredentials}>
+        {props.credentials.join(" · ")}
+      </span>
+      <span className={styles.channelArrow} aria-hidden="true">↓</span>
+    </a>
+  );
+}
 
 function SecretField(props: {
   label: string;
@@ -33,15 +62,17 @@ function SecretField(props: {
 }) {
   return (
     <Fieldset
+      variant="unstyled"
+      className={styles.secretField}
       legend={
         <>
-          {props.label}（当前：
-          {props.state.unreadable
-            ? "无法解密（加密密钥可能已变更）"
-            : props.state.configured
-              ? `已配置 ${props.state.masked ?? ""}`
-              : "未配置"}
-          ）
+          {props.label}{" "}
+          <span className={styles.secretState}>
+            {secretStateLabel(props.state)}
+            {props.state.unreadable
+              ? "（加密密钥可能已变更）"
+              : props.state.masked && ` ${props.state.masked}`}
+          </span>
         </>
       }
     >
@@ -72,8 +103,9 @@ function SecretField(props: {
 
 function PushForm(props: {
   view: NotifyConfigDto;
+  saved: boolean;
+  onSaveStart: () => void;
   onSaved: () => void;
-  onError: (message: string) => void;
 }) {
   const [barkEnabled, setBarkEnabled] = useState(props.view.config.bark.enabled);
   const [barkServer, setBarkServer] = useState(props.view.config.bark.serverUrl);
@@ -93,27 +125,34 @@ function PushForm(props: {
   const [webhook, setWebhook] = useState("");
   const [signingAction, setSigningAction] = useState<SecretAction>("keep");
   const [signingSecret, setSigningSecret] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{
+  const [pendingAction, setPendingAction] = useState<Channel | "save" | null>(
+    null,
+  );
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [testNotice, setTestNotice] = useState<{
+    channel: Channel;
     kind: "success" | "error";
     text: string;
   } | null>(null);
 
-  async function test(channel: "bark" | "feishu") {
-    setBusy(true);
-    setNotice(null);
+  async function test(channel: Channel) {
+    if (pendingAction) return;
+    setPendingAction(channel);
+    setTestNotice(null);
+    const label = channel === "bark" ? "Bark" : "飞书";
     try {
       const result = await apiSend<TestResultDto>("/api/settings/notify/test", "POST", {
         channel,
       });
-      const label = channel === "bark" ? "Bark" : "飞书";
-      setNotice(
+      setTestNotice(
         result.ok
           ? {
+              channel,
               kind: "success",
               text: `${label} 测试发送成功（接口返回成功，不代表设备已读）。`,
             }
           : {
+              channel,
               kind: "error",
               text: `${label} 测试发送失败：${result.error ?? "未知原因"}${
                 result.bizCode ? `（业务码 ${result.bizCode}）` : ""
@@ -121,16 +160,23 @@ function PushForm(props: {
             },
       );
     } catch (caught) {
-      props.onError(errorMessage(caught));
+      setTestNotice({
+        channel,
+        kind: "error",
+        text: `${label} 测试发送失败：${errorMessage(caught)}`,
+      });
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
-    setNotice(null);
+    if (pendingAction) return;
+    setPendingAction("save");
+    setSaveError(null);
+    setTestNotice(null);
+    props.onSaveStart();
     try {
       const bark: Record<string, unknown> = {
         enabled: barkEnabled,
@@ -155,146 +201,164 @@ function PushForm(props: {
       });
       props.onSaved();
     } catch (caught) {
-      props.onError(errorMessage(caught));
+      setSaveError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   }
 
   return (
-    <form className="stack" onSubmit={save}>
-      <div className="grid-2">
-        <Section
-          title="Bark"
-          headingLevel={2}
-          alt
-          actions={
+    <form className={styles.form} onSubmit={save}>
+      <section className={styles.channel} aria-labelledby="push-bark">
+        <div className={styles.channelControls}>
+          <h2 className="anchor-target" id="push-bark" tabIndex={-1}>
+            Bark
+          </h2>
+          <Switch
+            checked={barkEnabled}
+            onChange={(event) => setBarkEnabled(event.currentTarget.checked)}
+            label="启用 Bark 推送"
+          />
+          <div>
             <Button
               type="button"
               variant="default"
-              size="xs"
-              loading={busy}
+              size="sm"
+              loading={pendingAction === "bark"}
+              disabled={pendingAction !== null && pendingAction !== "bark"}
               onClick={() => void test("bark")}
             >
               测试 Bark
             </Button>
-          }
-        >
-          <div className="stack">
-            <Switch
-              checked={barkEnabled}
-              onChange={(event) => setBarkEnabled(event.currentTarget.checked)}
-              label="启用 Bark 推送"
-            />
-            <TextInput
-              type="url"
-              label="服务地址"
-              value={barkServer}
-              onChange={(event) => setBarkServer(event.currentTarget.value)}
-            />
-            <SecretField
-              label="设备 Key"
-              state={props.view.bark.deviceKey}
-              action={deviceKeyAction}
-              value={deviceKey}
-              onAction={setDeviceKeyAction}
-              onValue={setDeviceKey}
-              placeholder="Bark 设备 Key"
-            />
           </div>
-        </Section>
+          {testNotice?.channel === "bark" ? (
+            <Feedback kind={testNotice.kind}>{testNotice.text}</Feedback>
+          ) : null}
+        </div>
+        <div className={`stack form-narrow ${styles.channelFields}`}>
+          <TextInput
+            type="url"
+            label="服务地址"
+            value={barkServer}
+            onChange={(event) => setBarkServer(event.currentTarget.value)}
+          />
+          <SecretField
+            label="设备 Key"
+            state={props.view.bark.deviceKey}
+            action={deviceKeyAction}
+            value={deviceKey}
+            onAction={setDeviceKeyAction}
+            onValue={setDeviceKey}
+            placeholder="Bark 设备 Key"
+          />
+        </div>
+      </section>
 
-        <Section
-          title="飞书群机器人"
-          headingLevel={2}
-          alt
-          actions={
+      <section className={styles.channel} aria-labelledby="push-feishu">
+        <div className={styles.channelControls}>
+          <h2 className="anchor-target" id="push-feishu" tabIndex={-1}>
+            飞书群机器人
+          </h2>
+          <Switch
+            checked={feishuEnabled}
+            onChange={(event) => setFeishuEnabled(event.currentTarget.checked)}
+            label="启用飞书推送"
+          />
+          <div>
             <Button
               type="button"
               variant="default"
-              size="xs"
-              loading={busy}
+              size="sm"
+              loading={pendingAction === "feishu"}
+              disabled={pendingAction !== null && pendingAction !== "feishu"}
               onClick={() => void test("feishu")}
             >
               测试飞书
             </Button>
-          }
-        >
-          <div className="stack">
-            <Switch
-              checked={feishuEnabled}
-              onChange={(event) =>
-                setFeishuEnabled(event.currentTarget.checked)
-              }
-              label="启用飞书推送"
-            />
-            <SecretField
-              label="Webhook 地址"
-              state={props.view.feishu.webhook}
-              action={webhookAction}
-              value={webhook}
-              onAction={setWebhookAction}
-              onValue={setWebhook}
-              placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
-            />
-            <Switch
-              checked={signingEnabled}
-              onChange={(event) =>
-                setSigningEnabled(event.currentTarget.checked)
-              }
-              label="开启签名校验（需同时配置签名密钥）"
-            />
-            <SecretField
-              label="签名密钥"
-              state={props.view.feishu.signingSecret}
-              action={signingAction}
-              value={signingSecret}
-              onAction={setSigningAction}
-              onValue={setSigningSecret}
-              placeholder="飞书签名密钥"
-            />
-            <TextInput
-              label="关键词前缀（可选，会写入通知标题，用于通过关键词校验）"
-              value={keywordPrefix}
-              onChange={(event) => setKeywordPrefix(event.currentTarget.value)}
-              maxLength={100}
-            />
           </div>
-        </Section>
-      </div>
+          {testNotice?.channel === "feishu" ? (
+            <Feedback kind={testNotice.kind}>{testNotice.text}</Feedback>
+          ) : null}
+        </div>
+        <div className={`stack form-narrow ${styles.channelFields}`}>
+          <SecretField
+            label="Webhook 地址"
+            state={props.view.feishu.webhook}
+            action={webhookAction}
+            value={webhook}
+            onAction={setWebhookAction}
+            onValue={setWebhook}
+            placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
+          />
+          <Switch
+            checked={signingEnabled}
+            onChange={(event) => setSigningEnabled(event.currentTarget.checked)}
+            label="开启签名校验（需同时配置签名密钥）"
+          />
+          <SecretField
+            label="签名密钥"
+            state={props.view.feishu.signingSecret}
+            action={signingAction}
+            value={signingSecret}
+            onAction={setSigningAction}
+            onValue={setSigningSecret}
+            placeholder="飞书签名密钥"
+          />
+          <TextInput
+            label="关键词前缀（可选）"
+            description="写入通知标题，用于通过关键词校验。"
+            value={keywordPrefix}
+            onChange={(event) => setKeywordPrefix(event.currentTarget.value)}
+            maxLength={100}
+          />
+        </div>
+      </section>
 
-      {notice ? <Feedback kind={notice.kind}>{notice.text}</Feedback> : null}
-
-      <div className="row">
-        <Button type="submit" loading={busy}>
-          保存配置
-        </Button>
+      <div className={styles.saveArea}>
+        {saveError ? <Feedback kind="error">{saveError}</Feedback> : null}
+        {props.saved ? (
+          <Feedback kind="success">推送渠道配置已保存。</Feedback>
+        ) : null}
+        <div className="row">
+          <Button
+            type="submit"
+            loading={pendingAction === "save"}
+            disabled={pendingAction !== null && pendingAction !== "save"}
+          >
+            保存两个渠道的配置
+          </Button>
+        </div>
       </div>
     </form>
   );
 }
 
 export default function PushPage() {
-  const { data, error, reload } = useApiResource<NotifyConfigDto>(
+  const { data, error, loading, reload } = useApiResource<NotifyConfigDto>(
     "/api/settings/notify",
   );
-  const [actionError, setActionError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-
-  if (error && !data) {
-    return (
-      <div className="page">
-        <PageHeader title="推送渠道" />
-        <Feedback kind="error">加载失败：{error}</Feedback>
-      </div>
-    );
-  }
 
   if (!data) {
     return (
       <div className="page">
         <PageHeader title="推送渠道" />
-        <Feedback kind="loading">正在加载…</Feedback>
+        {error ? (
+          <>
+            <Feedback kind="error">加载失败：{error}</Feedback>
+            <div>
+              <Button
+                variant="default"
+                loading={loading}
+                onClick={() => void reload()}
+              >
+                重新加载
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Feedback kind="loading">正在加载推送渠道…</Feedback>
+        )}
       </div>
     );
   }
@@ -303,26 +367,44 @@ export default function PushPage() {
     <div className="page">
       <PageHeader
         title="推送渠道"
-        lead="首版 Bark 固定一个设备、飞书固定一个群机器人。两者独立启停，命中的线报会发送到所有已启用渠道；一个渠道失败只重试该渠道，已成功渠道不会重复发送。"
+        lead="命中的线报会发送到所有已启用渠道，投递失败时仅重试对应渠道。测试发送使用已保存的配置。"
       />
 
-      {actionError ? <Feedback kind="error">{actionError}</Feedback> : null}
-      {saved ? <Feedback kind="success">推送渠道配置已保存。</Feedback> : null}
       {error ? (
         <Feedback kind="error">
           刷新失败：{error}（下方为上次成功数据）
         </Feedback>
       ) : null}
 
+      <nav className={styles.channelNav} aria-label="推送渠道配置">
+        <ChannelStatus
+          channel="bark"
+          label="Bark"
+          enabled={data.config.bark.enabled}
+          credentials={[`设备 Key ${secretStateLabel(data.bark.deviceKey)}`]}
+        />
+        <ChannelStatus
+          channel="feishu"
+          label="飞书群机器人"
+          enabled={data.config.feishu.enabled}
+          credentials={[
+            `Webhook ${secretStateLabel(data.feishu.webhook)}`,
+            ...(data.config.feishu.signingEnabled
+              ? [`签名密钥${secretStateLabel(data.feishu.signingSecret)}`]
+              : []),
+          ]}
+        />
+      </nav>
+
       <PushForm
         key={data.version}
         view={data}
+        saved={saved}
+        onSaveStart={() => setSaved(false)}
         onSaved={() => {
           setSaved(true);
-          setActionError(null);
           void reload();
         }}
-        onError={setActionError}
       />
     </div>
   );

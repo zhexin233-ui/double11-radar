@@ -30,7 +30,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-main">
+    <div className="auth-shell">
       <header className="auth-header">
         <div className="admin-header-inner">
           <div className="brand-link">
@@ -43,12 +43,12 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <div className="auth-stage">
-        <div className="auth-card">
-          <div>
-            <h1>管理员登录</h1>
-            <p className="auth-subtitle">使用部署时设置的管理密码登录。</p>
-          </div>
+      <main className="auth-main">
+        <section className="auth-card" aria-labelledby="login-title">
+          <header>
+            <h1 id="login-title">管理员登录</h1>
+            <p>使用部署时设置的管理密码登录。</p>
+          </header>
           <form className="stack" onSubmit={submit}>
             <PasswordInput
               id="password"
@@ -64,8 +64,8 @@ export default function LoginPage() {
               登录
             </Button>
           </form>
-        </div>
-      </div>
-    </main>
+        </section>
+      </main>
+    </div>
   );
 }

@@ -1,0 +1,98 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(0, 2fr);
+  gap: var(--sp-7);
+  align-items: start;
+}
+
+.settings,
+.catalog {
+  min-width: 0;
+}
+
+.settings {
+  display: grid;
+  gap: var(--sp-5);
+  overflow-wrap: anywhere;
+}
+
+@media (width > 52rem) and (min-height: 38rem) {
+  .settings {
+    position: sticky;
+    top: calc(var(--header-height) + var(--sp-4));
+  }
+}
+
+.settings .mode {
+  padding: var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.mode button {
+  align-self: start;
+}
+
+.settings .maintenance {
+  padding-top: var(--sp-4);
+}
+
+.workspace .catalog {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.filterBar > :first-child {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+
+.filterSummary {
+  padding-bottom: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.selectionColumn {
+  width: 64px;
+}
+
+.channelTable td {
+  min-width: 0;
+}
+
+.channelTable td:nth-child(2),
+.channelTable td:last-child {
+  min-width: 8rem;
+}
+
+@media (max-width: 52rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-6);
+  }
+
+  .workspace .catalog {
+    padding-top: var(--sp-5);
+    border-top: 1px solid var(--hairline);
+  }
+}
+
+@media (max-width: 34rem) {
+  .filterBar > :first-child {
+    flex-basis: 100%;
+  }
+
+  .filterSummary {
+    padding-bottom: 0;
+  }
+}

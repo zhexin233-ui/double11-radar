@@ -1,0 +1,119 @@
+.channelNav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.channelLink {
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-4);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.channelLink:hover {
+  background: var(--surface-hover);
+}
+
+.channelLink:hover strong {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.channelLink + .channelLink {
+  border-inline-start: 1px solid var(--hairline);
+}
+
+.channelNameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.channelCredentials {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.channelArrow {
+  position: absolute;
+  inset-block-start: var(--sp-4);
+  inset-inline-end: var(--sp-4);
+  color: var(--accent);
+}
+
+.form {
+  container-type: inline-size;
+  display: grid;
+}
+
+.channel {
+  display: grid;
+  gap: var(--sp-5);
+  min-width: 0;
+  padding-block: var(--sp-5) var(--sp-7);
+  border-top: 1px solid var(--hairline);
+}
+
+.channelControls {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.channelControls > *,
+.channelFields,
+.secretField {
+  min-width: 0;
+}
+
+.secretField {
+  padding-block: var(--sp-2) 0;
+  overflow-wrap: anywhere;
+}
+
+.secretState {
+  margin-inline-start: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+
+.saveArea {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-alt);
+}
+
+@container (min-width: 38rem) {
+  .channel {
+    grid-template-columns: minmax(11rem, 0.42fr) minmax(0, 1fr);
+    gap: clamp(var(--sp-5), 4cqi, var(--sp-8));
+    padding-block: var(--sp-6) var(--sp-7);
+  }
+}
+
+@media (max-width: 580px) {
+  .channelNav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .channelLink {
+    padding-block: var(--sp-3);
+  }
+
+  .channelLink + .channelLink {
+    border-inline-start: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}
